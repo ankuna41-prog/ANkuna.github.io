@@ -1,0 +1,735 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>DietGuru NEXUS v3 — AI Video Production OS</title>
+  <script crossorigin src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+  <script crossorigin src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: #03060F; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script>
+    const { useState, useCallback, useRef, useEffect } = React;
+
+
+// ============================================================
+// CHANNEL DATA
+// ============================================================
+const CHANNEL = {
+  handle:"@DietGuru8", subs:"3,644",
+  niche:"South African Registered Dietitian — evidence-based nutrition for African bodies",
+  audience:"South African adults 25-45 seeking science-backed weight loss & healthy eating",
+  brand:"Authoritative yet warm. No fads. Real science. African context.",
+};
+
+const PILLARS = [
+  {id:"weight",  label:"Weight Loss",     icon:"🔥", color:"#FF6B6B",
+   intent:"Fat loss, metabolism, insulin, cortisol, SA obesity stats",
+   topics:["Why belly fat is last to go and what to do","The cortisol-belly fat connection","Foods that spike insulin ranked by a dietitian","How to eat for a slow metabolism over 40","3 weight loss mistakes South Africans make","Intermittent fasting vs calorie restriction"]},
+  {id:"african", label:"African Foods",   icon:"🌍", color:"#52C78A",
+   intent:"Local SA superfoods, affordable nutrition, cultural context",
+   topics:["Moringa vs Spirulina which is worth your money","Why South Africans have highest diabetes in sub-Saharan Africa","10 affordable superfoods at Pick n Pay","The nutritional truth about pap","Rooibos vs green tea a dietitian verdict","Amadumbe cowpeas and African grains"]},
+  {id:"science", label:"Food Science",    icon:"🔬", color:"#5B9BD5",
+   intent:"Myth busting, research-backed, debunking food lies",
+   topics:["Why French people don't get fat real answer","The egg myth that set nutrition back 30 years","Is gluten-free actually healthier","Why the food pyramid was wrong","Coconut oil superfood or marketing lie","Natural sugars vs refined sugar truth"]},
+  {id:"meals",   label:"Meal Strategies", icon:"🍽", color:"#F0C040",
+   intent:"Practical SA meal prep, budgeting, easy healthy eating",
+   topics:["What I a dietitian actually eat in a week","5 high-protein breakfasts under R50","Build a healthy plate without counting calories","Meal prep for the whole week in 90 minutes","Cheapest healthy meals in South Africa","Stop eating oats for breakfast do this instead"]},
+  {id:"myth",    label:"Myth Busting",    icon:"❌", color:"#A855F7",
+   intent:"Debunking popular nutrition myths with SA twist",
+   topics:["5 nutrition lies your gym bro told you","The detox myth exposed by a registered dietitian","Superfoods that aren't super at all","Why BMI is a broken measurement","The real reason diets fail after 3 weeks","Is organic food worth the extra money"]},
+  {id:"motivate",label:"Motivation",      icon:"💪", color:"#FF8E53",
+   intent:"Mindset, sustainable habits, long-term health journey",
+   topics:["How to stop emotional eating for good","Why you keep failing at healthy eating","The psychology behind food cravings","Building habits that actually stick","How a dietitian approaches cheat days","Stop dieting start eating"]},
+];
+
+const VIDEO_TEMPLATES = {
+  documentary:{id:"documentary",label:"Documentary",icon:"🎞",color:"#C4900A",targetRetention:"65%",avgCTR:"9-12%",
+    editBlueprint:{colorGrade:"Teal-orange LUT, slight desaturation, 15% film grain",fontStyle:"Serif headers, clean sans body",musicProfile:"Cinematic orchestral 72-85BPM",capCutPreset:"Cinematic preset + color wheels"}},
+  tutorial:{id:"tutorial",label:"Tutorial",icon:"📚",color:"#1A73E8",targetRetention:"70%",avgCTR:"7-10%",
+    editBlueprint:{colorGrade:"Bright clean neutral, no LUT",fontStyle:"Bold sans-serif, high contrast",musicProfile:"Lo-fi study beats 85-95BPM",capCutPreset:"Clean bright preset"}},
+  listicle:{id:"listicle",label:"Listicle",icon:"📋",color:"#34A853",targetRetention:"55%",avgCTR:"11-15%",
+    editBlueprint:{colorGrade:"Warm punchy, Saturation +15",fontStyle:"Bold Impact headers, numbered cards",musicProfile:"Upbeat pop instrumental 100-115BPM",capCutPreset:"Vivid preset + transitions"}},
+  myth:{id:"myth",label:"Myth Bust",icon:"💥",color:"#EA4335",targetRetention:"68%",avgCTR:"12-18%",
+    editBlueprint:{colorGrade:"High contrast, red accent tones",fontStyle:"Bold alarming fonts, truth reveals",musicProfile:"Tension-build then release 95-110BPM",capCutPreset:"High contrast dramatic preset"}},
+  reaction:{id:"reaction",label:"Reaction",icon:"😮",color:"#9C27B0",targetRetention:"60%",avgCTR:"10-14%",
+    editBlueprint:{colorGrade:"Natural skin tones, warm",fontStyle:"Conversational bubble captions",musicProfile:"Casual background beats 80-90BPM",capCutPreset:"Natural portrait preset"}},
+  howto:{id:"howto",label:"How-To",icon:"🔧",color:"#00BCD4",targetRetention:"72%",avgCTR:"8-11%",
+    editBlueprint:{colorGrade:"Clean clinical neutral",fontStyle:"Step-number cards, instructional",musicProfile:"Focused instrumental 90-100BPM",capCutPreset:"Clean instructional preset"}},
+};
+
+const PIPELINE = [
+  {id:"research",  icon:"🔍", label:"Research",    desc:"Niche analysis & viral patterns"},
+  {id:"strategy",  icon:"🧠", label:"Strategy",    desc:"Titles, hook, narrative arc"},
+  {id:"script",    icon:"✍",  label:"Script",      desc:"Full retention-engineered script"},
+  {id:"assets",    icon:"🎨", label:"Assets",      desc:"Music, voice, B-roll blueprint"},
+  {id:"editing",   icon:"🎬", label:"Editing",     desc:"6-scene storyboard architecture"},
+  {id:"qc",        icon:"🔬", label:"QC Gate",     desc:"6-dimension quality score"},
+  {id:"optimize",  icon:"⚡", label:"Platforms",   desc:"YouTube, TikTok, Instagram"},
+  {id:"export",    icon:"🚀", label:"Export",      desc:"Production packages ready"},
+];
+
+// ============================================================
+// API
+// ============================================================
+async function callAI(system, user, maxTokens=2000){
+  const res = await fetch("https://api.anthropic.com/v1/messages",{
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({model:"claude-sonnet-4-20250514",max_tokens:maxTokens,system,messages:[{role:"user",content:user}]}),
+  });
+  const d = await res.json();
+  if(!res.ok) throw new Error(d.error?.message||"API error "+res.status);
+  return d.content?.[0]?.text||"";
+}
+
+function parseJSON(raw){
+  if(!raw||!raw.trim()) throw new Error("Empty response");
+  try{return JSON.parse(raw);}catch(_){}
+  const s=raw.replace(/^```(?:json)?\s*/i,"").replace(/\s*```\s*$/,"").trim();
+  try{return JSON.parse(s);}catch(_){}
+  const a=raw.indexOf("{"),b=raw.lastIndexOf("}");
+  if(a!==-1&&b>a){try{return JSON.parse(raw.slice(a,b+1));}catch(_){}}
+  throw new Error("Could not parse JSON. Raw: "+raw.substring(0,80)+"...");
+}
+
+function masterSystem(){
+  return `You are NEXUS, the AI video production OS for DietGuru (@DietGuru8), a South African Registered Dietitian channel.
+Channel: ${CHANNEL.subs} subscribers. Niche: ${CHANNEL.niche}.
+Audience: ${CHANNEL.audience}. Brand voice: ${CHANNEL.brand}.
+Always: evidence-based, SA context, actionable, no fads. Reply ONLY with valid JSON as instructed.`;
+}
+
+// ============================================================
+// SMALL COMPONENTS
+// ============================================================
+function Cp({text,label="Copy"}){
+  const[ok,setOk]=useState(false);
+  return(
+    React.createElement("button",{onClick:()=>{navigator.clipboard.writeText(text);setOk(true);setTimeout(()=>setOk(false),2000);},style:{padding:"4px 12px",borderRadius:7,background:ok?"rgba(78,205,196,0.12)":"rgba(255,255,255,0.05)",border:"1px solid "+(ok?"rgba(78,205,196,0.3)":"rgba(255,255,255,0.1)"),color:ok?"#4ECDC4":"#8AA0BF",fontSize:10,fontWeight:600,cursor:"pointer",whiteSpace:"nowrap",transition:"all 0.15s"}},ok?"Copied!":"Copy "+label)
+  );
+}
+
+function Spin({size=36,color="#FFE66D"}){
+  return React.createElement("div",{style:{width:size,height:size,border:"3px solid rgba(255,255,255,0.07)",borderTop:"3px solid "+color,borderRadius:"50%",animation:"spin 0.75s linear infinite",flexShrink:0}});
+}
+
+function PipeViz({stage,done}){
+  return(
+    React.createElement("div",{style:{display:"flex",gap:3,flexWrap:"wrap",marginBottom:12}},PIPELINE.map(p=>{
+        const isDone=done.includes(p.id);
+        const isActive=stage===p.id;
+        const c=isDone?"#4ECDC4":isActive?"#FFE66D":"#1E293B";
+        const tc=isDone||isActive?"#0D1117":"#475569";
+        return(
+          React.createElement("div",{key:p.id,style:{display:"flex",alignItems:"center",gap:4,padding:"4px 9px",borderRadius:7,background:c,border:"1px solid "+(isDone?"rgba(78,205,196,0.4)":isActive?"rgba(255,230,109,0.4)":"rgba(255,255,255,0.05)"),transition:"all 0.3s"}},React.createElement("span",{style:{fontSize:11}},p.icon),React.createElement("span",{style:{fontSize:9,fontWeight:700,color:isDone||isActive?"#0D1117":"#64748B"}},p.label),isDone&&React.createElement("span",{style:{fontSize:9,color:"#0D1117",fontWeight:900}},"✓"),isActive&&React.createElement(Spin,{size:10,color:"#0D1117"}))
+        );
+      }))
+  );
+}
+
+function Card({title,color="#FFE66D",children,copy}){
+  const C="#E2E8F0";
+  return(
+    React.createElement("div",{style:{background:"rgba(255,255,255,0.02)",border:"1px solid rgba(255,255,255,0.07)",borderRadius:12,marginBottom:10,overflow:"hidden"}},React.createElement("div",{style:{padding:"10px 14px",background:color+"0D",borderBottom:"1px solid "+color+"20",display:"flex",alignItems:"center",justifyContent:"space-between"}},React.createElement("span",{style:{fontSize:11,fontWeight:800,color:color}},title),copy&&React.createElement(Cp,{text:copy})),React.createElement("div",{style:{padding:"12px 14px",color:C,fontSize:10,lineHeight:1.7}},children))
+  );
+}
+
+// ============================================================
+// IDEA SPARK
+// ============================================================
+function IdeaMode({Cp}){
+  const[busy,setBusy]=useState(false);
+  const[ideas,setIdeas]=useState([]);
+  const[err,setErr]=useState("");
+  const[saved,setSaved]=useState([]);
+
+  const run=async()=>{
+    setBusy(true);setErr("");
+    try{
+      const raw=await callAI(masterSystem(),
+        `Generate 8 viral YouTube video ideas for DietGuru SA dietitian channel.
+Reply ONLY JSON array: [{"title":"under 65 chars","hook":"1 sentence stop-scroll opening","angle":"unique vs existing content 10 words","emotion":"fear|hope|curiosity|anger","ctr":"9-12%","format":"long|short","saangle":"SA-specific context 10 words","viral":87,"pillar":"weight|african|science|meals|myth|motivate"}]`,1400);
+      setIdeas(parseJSON(raw));
+    }catch(e){setErr(e.message);}
+    setBusy(false);
+  };
+
+  const cols={weight:"#FF6B6B",african:"#52C78A",science:"#5B9BD5",meals:"#F0C040",myth:"#A855F7",motivate:"#FF8E53"};
+
+  return(
+    React.createElement("div",{style:{animation:"fadeUp 0.3s ease"}},React.createElement("div",{style:{marginBottom:16}},React.createElement("h1",{style:{fontSize:20,fontWeight:900,color:"#fff",marginBottom:4}},"Idea Spark"),React.createElement("p",{style:{fontSize:11,color:"#94A3B8",marginBottom:12}},"Generate 8 high-viral video ideas tailored for DietGuru SA audience."),React.createElement("button",{onClick:run,disabled:busy,style:{padding:"10px 24px",borderRadius:10,background:busy?"#1E293B":"linear-gradient(135deg,#FFE66D,#FF8E53)",border:"none",color:busy?"#64748B":"#0D1117",fontSize:12,fontWeight:900,display:"flex",alignItems:"center",gap:8}},busy?React.createElement(React.Fragment, null, React.createElement(Spin,{size:16}), "Generating..."):"Generate 8 Ideas"),err&&React.createElement("div",{style:{marginTop:8,color:"#FF6B6B",fontSize:10}},err)),saved.length>0&&(
+        React.createElement("div",{style:{background:"rgba(255,230,109,0.04)",border:"1px solid rgba(255,230,109,0.15)",borderRadius:10,padding:"10px 14px",marginBottom:12}},React.createElement("div",{style:{fontSize:9,fontWeight:700,color:"#FFE66D",marginBottom:8,textTransform:"uppercase",letterSpacing:1}},"Saved Ideas"),saved.map((s,i)=>(
+            React.createElement("div",{key:i,style:{display:"flex",gap:8,alignItems:"center",padding:"4px 0"}},React.createElement("span",{style:{fontSize:10,color:"#E2E8F0",flex:1}},s.title),React.createElement(Cp,{text:s.title}),React.createElement("button",{onClick:()=>setSaved(sv=>sv.filter((_,j)=>j!==i)),style:{padding:"2px 8px",borderRadius:5,background:"rgba(255,107,107,0.1)",border:"1px solid rgba(255,107,107,0.2)",color:"#FF6B6B",fontSize:9,cursor:"pointer"}},"remove"))
+          )))
+      ),React.createElement("div",{style:{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8}},ideas.map((idea,i)=>{
+          const c=cols[idea.pillar]||"#FFE66D";
+          const isSaved=saved.some(s=>s.title===idea.title);
+          return(
+            React.createElement("div",{key:i,style:{background:"rgba(255,255,255,0.02)",border:"1px solid rgba(255,255,255,0.07)",borderRadius:12,padding:14,position:"relative"}},React.createElement("div",{style:{position:"absolute",top:10,right:10,background:c+"20",border:"1px solid "+c+"40",borderRadius:6,padding:"2px 7px",fontSize:9,fontWeight:700,color:c}},idea.viral),React.createElement("div",{style:{fontSize:11,fontWeight:800,color:"#fff",marginBottom:6,paddingRight:40,lineHeight:1.4}},idea.title),React.createElement("div",{style:{fontSize:9,color:"#94A3B8",marginBottom:8,lineHeight:1.5}},idea.hook),React.createElement("div",{style:{background:"rgba(255,230,109,0.06)",border:"1px solid rgba(255,230,109,0.12)",borderRadius:7,padding:"5px 8px",marginBottom:8}},React.createElement("span",{style:{fontSize:8,fontWeight:700,color:"#FFE66D"}},"SA ANGLE:"),React.createElement("span",{style:{fontSize:8,color:"#CBD5E0"}},idea.saangle)),React.createElement("div",{style:{display:"flex",flexWrap:"wrap",gap:4,marginBottom:8}},[idea.pillar,idea.emotion,idea.format,idea.ctr].map((t,j)=>(
+                  React.createElement("span",{key:j,style:{fontSize:8,background:"rgba(255,255,255,0.05)",border:"1px solid rgba(255,255,255,0.09)",borderRadius:5,padding:"2px 7px",color:"#94A3B8"}},t)
+                ))),React.createElement("div",{style:{display:"flex",gap:5}},React.createElement(Cp,{text:idea.title}),React.createElement("button",{onClick:()=>!isSaved&&setSaved(s=>[...s,idea]),style:{padding:"4px 10px",borderRadius:7,background:isSaved?"rgba(78,205,196,0.1)":"rgba(255,255,255,0.04)",border:"1px solid "+(isSaved?"rgba(78,205,196,0.25)":"rgba(255,255,255,0.09)"),color:isSaved?"#4ECDC4":"#64748B",fontSize:9,cursor:"pointer"}},isSaved?"Saved":"Save")))
+          );
+        })))
+  );
+}
+
+// ============================================================
+// SEO MODE
+// ============================================================
+function SEOMode({Cp,production}){
+  const[query,setQuery]=useState(production?.selectedTitle||"");
+  const[busy,setBusy]=useState(false);
+  const[data,setData]=useState(null);
+  const[err,setErr]=useState("");
+
+  const run=async()=>{
+    if(!query.trim()){setErr("Enter a topic.");return;}
+    setBusy(true);setErr("");
+    try{
+      const raw=await callAI(masterSystem(),
+        `SEO analysis for DietGuru YouTube: "${query}"
+Reply ONLY JSON, max 12 words per value:
+{"score":87,"competition":"medium","volume":"8,200/mo SA","cpc":"R4.20","tags":[{"tag":"nutrition south africa","vol":"high","comp":"low","score":92,"tier":"primary"},{"tag":"dietitian","vol":"high","comp":"high","score":78,"tier":"secondary"},{"tag":"weight loss sa","vol":"medium","comp":"medium","score":85,"tier":"primary"},{"tag":"healthy eating","vol":"high","comp":"high","score":70,"tier":"secondary"},{"tag":"south african diet","vol":"medium","comp":"low","score":91,"tier":"primary"},{"tag":"registered dietitian","vol":"medium","comp":"medium","score":83,"tier":"primary"},{"tag":"food myths","vol":"medium","comp":"low","score":88,"tier":"long-tail"},{"tag":"sa superfoods","vol":"low","comp":"low","score":95,"tier":"long-tail"}],"titles":["Alt title 1 under 60 chars","Alt title 2 under 60 chars","Alt title 3 under 60 chars"],"descHook":"2 sentence opening under 30 words","chapters":"0:00 Intro\n1:30 Section 1\n4:00 Section 2\n6:30 Payoff\n8:00 CTA","pinnedQ":"Engaging question under 80 chars","satip":"SA-specific SEO tip 12 words"}`,1600);
+      setData(parseJSON(raw));
+    }catch(e){setErr(e.message);}
+    setBusy(false);
+  };
+
+  const volC={high:"#4ECDC4",medium:"#FFE66D",low:"#FF8E53"};
+  const compC={low:"#4ECDC4",medium:"#FFE66D",high:"#FF6B6B"};
+  const tierC={primary:"#4ECDC4",secondary:"#FFE66D","long-tail":"#A855F7"};
+
+  return(
+    React.createElement("div",{style:{animation:"fadeUp 0.3s ease"}},React.createElement("h1",{style:{fontSize:20,fontWeight:900,color:"#fff",marginBottom:4}},"SEO Intelligence"),React.createElement("p",{style:{fontSize:11,color:"#94A3B8",marginBottom:14}},"Deep keyword analysis and tag strategy for any DietGuru video topic."),React.createElement("div",{style:{display:"flex",gap:8,marginBottom:16}},React.createElement("input",{value:query,onChange:e=>setQuery(e.target.value),onKeyDown:e=>e.key==="Enter"&&run(),placeholder:"Enter video topic...",style:{flex:1,background:"rgba(0,0,0,0.4)",border:"1px solid rgba(255,255,255,0.1)",borderRadius:9,padding:"9px 14px",color:"#fff",fontSize:11,outline:"none"}}),React.createElement("button",{onClick:run,disabled:busy,style:{padding:"9px 20px",borderRadius:9,background:busy?"#1E293B":"rgba(78,205,196,0.15)",border:"1px solid "+(busy?"transparent":"rgba(78,205,196,0.3)"),color:busy?"#64748B":"#4ECDC4",fontSize:11,fontWeight:700,display:"flex",alignItems:"center",gap:6}},busy?React.createElement(React.Fragment, null, React.createElement(Spin,{size:14,color:"#4ECDC4"}), "Analysing..."):"Analyse")),err&&React.createElement("div",{style:{color:"#FF6B6B",fontSize:10,marginBottom:10}},err),data&&(
+        React.createElement("div",null,React.createElement("div",{style:{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:6,marginBottom:14}},[["SEO Score",data.score+"/100","#4ECDC4"],["Competition",data.competition,"#FFE66D"],["SA Volume",data.volume,"#A855F7"],["Est CPC",data.cpc,"#FF8E53"]].map(([l,v,c])=>(
+              React.createElement("div",{key:l,style:{textAlign:"center",background:c+"08",border:"1px solid "+c+"18",borderRadius:9,padding:"10px 6px"}},React.createElement("div",{style:{fontSize:16,fontWeight:900,color:c}},v||"--"),React.createElement("div",{style:{fontSize:8,color:"#64748B",textTransform:"uppercase",letterSpacing:0.5,marginTop:2}},l))
+            ))),React.createElement(Card,{title:"Tags",color:"#4ECDC4",copy:data.tags?.map(t=>t.tag).join(", ")},React.createElement("table",{style:{width:"100%",borderCollapse:"collapse"}},React.createElement("thead",null,React.createElement("tr",{style:{fontSize:8,color:"#475569",textTransform:"uppercase",letterSpacing:0.5}},React.createElement("th",{style:{textAlign:"left",paddingBottom:6,fontWeight:600}},"Tag"),React.createElement("th",{style:{textAlign:"center",paddingBottom:6,fontWeight:600}},"Vol"),React.createElement("th",{style:{textAlign:"center",paddingBottom:6,fontWeight:600}},"Comp"),React.createElement("th",{style:{textAlign:"left",paddingBottom:6,fontWeight:600}},"Tier"),React.createElement("th",{style:{textAlign:"right",paddingBottom:6,fontWeight:600}},"Score"))),React.createElement("tbody",null,data.tags?.map((t,i)=>(
+                  React.createElement("tr",{key:i,style:{borderTop:"1px solid rgba(255,255,255,0.04)"}},React.createElement("td",{style:{padding:"5px 0",fontSize:10,color:"#E2E8F0"}},t.tag),React.createElement("td",{style:{textAlign:"center"}},React.createElement("span",{style:{fontSize:8,background:volC[t.vol]+"18",borderRadius:4,padding:"1px 6px",color:volC[t.vol]}},t.vol)),React.createElement("td",{style:{textAlign:"center"}},React.createElement("span",{style:{fontSize:8,background:compC[t.comp]+"18",borderRadius:4,padding:"1px 6px",color:compC[t.comp]}},t.comp)),React.createElement("td",null,React.createElement("span",{style:{fontSize:8,background:tierC[t.tier]+"18",borderRadius:4,padding:"1px 6px",color:tierC[t.tier]}},t.tier)),React.createElement("td",{style:{textAlign:"right"}},React.createElement("div",{style:{display:"flex",alignItems:"center",gap:4,justifyContent:"flex-end"}},React.createElement("div",{style:{width:30,height:4,background:"rgba(255,255,255,0.06)",borderRadius:2,overflow:"hidden"}},React.createElement("div",{style:{width:t.score+"%",height:"100%",background:"#4ECDC4",borderRadius:2}})),React.createElement("span",{style:{fontSize:9,color:"#4ECDC4",fontWeight:700,minWidth:20}},t.score))))
+                ))))),React.createElement(Card,{title:"Title Variants",color:"#FFE66D"},data.titles?.map((t,i)=>(
+              React.createElement("div",{key:i,style:{display:"flex",gap:8,alignItems:"center",padding:"5px 0",borderBottom:"1px solid rgba(255,255,255,0.04)"}},React.createElement("span",{style:{fontSize:9,color:"#64748B",minWidth:14}},i+1),React.createElement("span",{style:{flex:1,fontSize:10,color:"#E2E8F0"}},t),React.createElement(Cp,{text:t}))
+            ))),data.descHook&&React.createElement(Card,{title:"Description Hook",color:"#A855F7",copy:data.descHook},React.createElement("div",null,data.descHook)),data.chapters&&React.createElement(Card,{title:"Chapter Timestamps",color:"#45B7D1",copy:data.chapters},React.createElement("pre",{style:{whiteSpace:"pre-wrap",fontSize:10}},data.chapters)),data.pinnedQ&&React.createElement(Card,{title:"Pinned Comment Question",color:"#FF8E53",copy:data.pinnedQ},React.createElement("div",{style:{fontSize:12,fontWeight:700,color:"#FF8E53"}},data.pinnedQ)),data.satip&&React.createElement(Card,{title:"SA SEO Tip",color:"#4ECDC4"},React.createElement("div",null,"💡",data.satip)))
+      ))
+  );
+}
+
+// ============================================================
+// THUMBNAIL STUDIO
+// ============================================================
+function ThumbMode({Cp,production}){
+  const[topic,setTopic]=useState(production?.selectedTitle||"");
+  const[style,setStyle]=useState("bold");
+  const[busy,setBusy]=useState(false);
+  const[concepts,setConcepts]=useState([]);
+  const[active,setActive]=useState(0);
+  const[err,setErr]=useState("");
+
+  const run=async()=>{
+    if(!topic.trim()){setErr("Enter a topic.");return;}
+    setBusy(true);setErr("");
+    try{
+      const raw=await callAI(masterSystem(),
+        `Thumbnail concepts for DietGuru YouTube video: "${topic}"
+Style: ${style}. Reply ONLY JSON array of 4 concepts:
+[{"headline":"5 WORD ALL CAPS","subtext":"3 words","bgColor":"#0D1F3C","accentColor":"#FFE66D","textColor":"#FFFFFF","layout":"split|centered|thirds|dramatic","emotion":"curiosity","ctr":"11%","why":"10 word explanation","mjPrompt":"detailed midjourney prompt --ar 16:9 --style raw --v 6.1","canvaSearch":"canva template search term","expression":"surprised|serious|confident","props":"what to hold or show"}]`,1400);
+      setConcepts(parseJSON(raw));setActive(0);
+    }catch(e){setErr(e.message);}
+    setBusy(false);
+  };
+
+  const c=concepts[active];
+  return(
+    React.createElement("div",{style:{animation:"fadeUp 0.3s ease"}},React.createElement("h1",{style:{fontSize:20,fontWeight:900,color:"#fff",marginBottom:4}},"Thumbnail Studio"),React.createElement("p",{style:{fontSize:11,color:"#94A3B8",marginBottom:14}},"4 thumbnail concepts with Midjourney prompts and Canva deep-links."),React.createElement("div",{style:{background:"rgba(255,255,255,0.02)",border:"1px solid rgba(255,255,255,0.07)",borderRadius:12,padding:14,marginBottom:16}},React.createElement("input",{value:topic,onChange:e=>setTopic(e.target.value),placeholder:"Video topic...",style:{width:"100%",background:"rgba(0,0,0,0.4)",border:"1px solid rgba(255,255,255,0.1)",borderRadius:8,padding:"9px 12px",color:"#fff",fontSize:11,outline:"none",boxSizing:"border-box",marginBottom:10}}),React.createElement("div",{style:{display:"flex",gap:6,marginBottom:10,flexWrap:"wrap"}},[["bold","Bold & Shocking"],["clean","Clean & Premium"],["curiosity","Curiosity Gap"],["authority","Authority/Science"]].map(([id,l])=>(
+            React.createElement("button",{key:id,onClick:()=>setStyle(id),style:{padding:"5px 12px",borderRadius:7,background:style===id?"rgba(168,85,247,0.12)":"rgba(255,255,255,0.03)",border:"1px solid "+(style===id?"rgba(168,85,247,0.3)":"rgba(255,255,255,0.08)"),color:style===id?"#A855F7":"#64748B",fontSize:9,fontWeight:style===id?700:400}},l)
+          ))),React.createElement("button",{onClick:run,disabled:busy,style:{width:"100%",padding:"10px",borderRadius:9,background:busy?"#1E293B":"linear-gradient(135deg,#A855F7,#45B7D1)",border:"none",color:busy?"#64748B":"#fff",fontSize:12,fontWeight:900,display:"flex",alignItems:"center",justifyContent:"center",gap:8}},busy?React.createElement(React.Fragment, null, React.createElement(Spin,{size:16}), "Generating 4 concepts..."):"Generate Concepts"),err&&React.createElement("div",{style:{marginTop:6,color:"#FF6B6B",fontSize:10}},err)),concepts.length>0&&(
+        React.createElement("div",null,React.createElement("div",{style:{display:"flex",gap:4,marginBottom:12}},concepts.map((_,i)=>(
+              React.createElement("button",{key:i,onClick:()=>setActive(i),style:{flex:1,padding:"7px",borderRadius:8,background:active===i?"rgba(255,230,109,0.1)":"rgba(255,255,255,0.02)",border:"1px solid "+(active===i?"rgba(255,230,109,0.25)":"rgba(255,255,255,0.07)"),color:active===i?"#FFE66D":"#64748B",fontSize:10,fontWeight:active===i?700:400}},"Concept",i+1)
+            ))),c&&(
+            React.createElement("div",{style:{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12}},React.createElement("div",null,React.createElement("div",{style:{aspectRatio:"16/9",borderRadius:10,overflow:"hidden",marginBottom:10,background:c.bgColor||"#0D1F3C",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",padding:16,position:"relative",border:"2px solid "+(c.accentColor||"#FFE66D")+"40"}},React.createElement("div",{style:{fontSize:9,fontWeight:900,color:c.accentColor||"#FFE66D",textTransform:"uppercase",letterSpacing:1,marginBottom:6,textAlign:"center",lineHeight:1.2}},c.headline),React.createElement("div",{style:{fontSize:7,color:c.textColor||"#fff",opacity:0.7,textAlign:"center"}},c.subtext),React.createElement("div",{style:{position:"absolute",bottom:6,right:8,fontSize:7,fontWeight:700,color:c.accentColor||"#FFE66D",background:"rgba(0,0,0,0.6)",borderRadius:4,padding:"1px 5px"}},"DietGuru")),React.createElement("div",{style:{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:4}},[["CTR",c.ctr,"#4ECDC4"],["Emotion",c.emotion,"#FFE66D"],["Layout",c.layout,"#A855F7"]].map(([l,v,col])=>(
+                    React.createElement("div",{key:l,style:{textAlign:"center",background:col+"08",border:"1px solid "+col+"18",borderRadius:7,padding:"6px 4px"}},React.createElement("div",{style:{fontSize:10,fontWeight:700,color:col}},v),React.createElement("div",{style:{fontSize:7,color:"#64748B",textTransform:"uppercase"}},l))
+                  )))),React.createElement("div",null,React.createElement(Card,{title:"Midjourney Prompt",color:"#A855F7",copy:c.mjPrompt},React.createElement("div",{style:{fontSize:10,color:"#CBD5E0",lineHeight:1.6}},c.mjPrompt)),React.createElement(Card,{title:"Why It Works",color:"#4ECDC4"},React.createElement("div",null,c.why)),c.expression&&React.createElement(Card,{title:"Direction",color:"#FFE66D"},React.createElement("div",null,React.createElement("strong",null,"Expression:"),c.expression,React.createElement("br",null),React.createElement("strong",null,"Props:"),c.props)),React.createElement("div",{style:{padding:"10px 14px",background:"rgba(255,255,255,0.02)",border:"1px solid rgba(255,255,255,0.07)",borderRadius:10}},React.createElement("div",{style:{fontSize:9,fontWeight:700,color:"#FF8E53",marginBottom:6}},"CANVA TEMPLATE"),React.createElement("div",{style:{fontSize:10,color:"#94A3B8",marginBottom:8}},"Search: \"",c.canvaSearch,"\""),React.createElement("a",{href:`https://www.canva.com/search/templates?q=${encodeURIComponent(c.canvaSearch||"youtube thumbnail")}`,target:"_blank",rel:"noreferrer",style:{display:"inline-block",padding:"6px 14px",borderRadius:7,background:"rgba(255,142,83,0.12)",border:"1px solid rgba(255,142,83,0.25)",color:"#FF8E53",fontSize:10,fontWeight:700,textDecoration:"none"}},"Open in Canva -&gt;"))))
+          ))
+      ))
+  );
+}
+
+// ============================================================
+// TELEPROMPTER
+// ============================================================
+function PrompterMode({production,script}){
+  const sd=script||production?.scriptData||{};
+  const segments={
+    full:[sd.hook,sd.openLoop,sd.intro,sd.section1body,sd.section2body,sd.section3body,sd.payoff,sd.cta].filter(Boolean).join("\n\n"),
+    hook:sd.hook||"",
+    intro:(sd.openLoop||"")+(sd.intro?"\n\n"+sd.intro:""),
+    body:[sd.section1body,sd.section2body,sd.section3body].filter(Boolean).join("\n\n"),
+    cta:sd.cta||"",
+  };
+  const[seg,setSeg]=useState("full");
+  const[playing,setPlaying]=useState(false);
+  const[speed,setSpeed]=useState(50);
+  const[fontSize,setFontSize]=useState(24);
+  const[fs,setFs]=useState(false);
+  const scrollRef=useRef(null);
+  const timerRef=useRef(null);
+  const text=segments[seg]||"Run the NEXUS pipeline first to generate a script.";
+
+  useEffect(()=>{
+    if(playing){
+      timerRef.current=setInterval(()=>{
+        if(scrollRef.current) scrollRef.current.scrollTop+=speed/30;
+      },40);
+    }else{clearInterval(timerRef.current);}
+    return()=>clearInterval(timerRef.current);
+  },[playing,speed]);
+
+  const stop=()=>{setPlaying(false);if(scrollRef.current)scrollRef.current.scrollTop=0;};
+
+  const renderText=()=>text.split("\n").map((line,i)=>{
+    const c=line.startsWith("[PAUSE]")?"#FFE66D":line.startsWith("[EMPHASISE]")?"#4ECDC4":line.startsWith("[SLOW")?"#FF8E53":"#fff";
+    return React.createElement("div",{key:i,style:{marginBottom:8,color:c,lineHeight:1.7}},line||"\u00A0");
+  });
+
+  const containerStyle={background:"#000",borderRadius:fs?0:14,overflow:"hidden",
+    position:fs?"fixed":"relative",inset:fs?"0":"auto",zIndex:fs?9999:"auto"};
+
+  return(
+    React.createElement("div",{style:{animation:"fadeUp 0.3s ease"}},!fs&&React.createElement(React.Fragment, null, React.createElement("h1",{style:{fontSize:20,fontWeight:900,color:"#fff",marginBottom:4}},"Teleprompter"), React.createElement("p",{style:{fontSize:11,color:"#94A3B8",marginBottom:14}},"Full-screen script reader. Run the pipeline first to load your script."), React.createElement("div",{style:{display:"flex",gap:4,marginBottom:10,flexWrap:"wrap"}},["full","hook","intro","body","cta"].map(id=>(
+            React.createElement("button",{key:id,onClick:()=>setSeg(id),style:{padding:"5px 12px",borderRadius:7,background:seg===id?"rgba(255,230,109,0.1)":"rgba(255,255,255,0.03)",border:"1px solid "+(seg===id?"rgba(255,230,109,0.25)":"rgba(255,255,255,0.08)"),color:seg===id?"#FFE66D":"#64748B",fontSize:10,fontWeight:seg===id?700:400,textTransform:"capitalize"}},id)
+          ))), React.createElement("div",{style:{display:"flex",gap:12,marginBottom:10,alignItems:"center",flexWrap:"wrap"}},React.createElement("div",{style:{display:"flex",alignItems:"center",gap:6}},React.createElement("span",{style:{fontSize:9,color:"#64748B"}},"Speed"),React.createElement("input",{type:"range",min:10,max:120,value:speed,onChange:e=>setSpeed(+e.target.value),style:{width:80}}),React.createElement("span",{style:{fontSize:9,color:"#FFE66D",minWidth:20}},speed)),React.createElement("div",{style:{display:"flex",alignItems:"center",gap:6}},React.createElement("span",{style:{fontSize:9,color:"#64748B"}},"Font"),React.createElement("input",{type:"range",min:16,max:52,value:fontSize,onChange:e=>setFontSize(+e.target.value),style:{width:80}}),React.createElement("span",{style:{fontSize:9,color:"#FFE66D",minWidth:20}},fontSize,"px")))),React.createElement("div",{style:containerStyle},React.createElement("div",{ref:scrollRef,style:{height:fs?"100vh":320,overflowY:"auto",padding:fs?"60px 15% 200px":"20px",scrollbarWidth:"none"}},React.createElement("div",{style:{fontSize:fs?fontSize*1.4:fontSize,fontFamily:"Georgia,serif",lineHeight:1.7,maxWidth:800,margin:"0 auto"}},renderText())),React.createElement("div",{style:{position:"absolute",bottom:0,left:0,right:0,background:"rgba(0,0,0,0.95)",padding:"10px 20px",display:"flex",gap:10,alignItems:"center",justifyContent:"center",borderTop:"1px solid rgba(255,255,255,0.06)"}},React.createElement("button",{onClick:()=>setPlaying(p=>!p),style:{padding:"7px 20px",borderRadius:8,background:playing?"rgba(255,107,107,0.15)":"rgba(78,205,196,0.15)",border:"1px solid "+(playing?"rgba(255,107,107,0.3)":"rgba(78,205,196,0.3)"),color:playing?"#FF6B6B":"#4ECDC4",fontSize:11,fontWeight:700}},playing?"Pause":"Play"),React.createElement("button",{onClick:stop,style:{padding:"7px 16px",borderRadius:8,background:"rgba(255,255,255,0.05)",border:"1px solid rgba(255,255,255,0.1)",color:"#94A3B8",fontSize:11}},"Stop"),React.createElement("button",{onClick:()=>setFs(f=>!f),style:{padding:"7px 16px",borderRadius:8,background:"rgba(255,230,109,0.08)",border:"1px solid rgba(255,230,109,0.2)",color:"#FFE66D",fontSize:11,fontWeight:700}},fs?"Exit":"Fullscreen"),fs&&React.createElement("span",{style:{fontSize:10,color:"#64748B",marginLeft:10}},"Speed:",React.createElement("input",{type:"range",min:10,max:120,value:speed,onChange:e=>setSpeed(+e.target.value),style:{width:60,verticalAlign:"middle"}})))))
+  );
+}
+
+// ============================================================
+// EDIT ENGINE
+// ============================================================
+function EditMode({Cp}){
+  const[raw,setRaw]=useState(15);
+  const[target,setTarget]=useState(9);
+  const[secs,setSecs]=useState(3);
+  const[sw,setSw]=useState("capcut");
+  const[topic,setTopic]=useState("");
+  const[busy,setBusy]=useState(false);
+  const[ai,setAi]=useState(null);
+  const[checked,setChecked]=useState({});
+  const[err,setErr]=useState("");
+
+  const phases=[
+    {id:"import",name:"1 - Import & Setup",emoji:"📥",color:"#4ECDC4",time:"5 min",steps:[
+      {id:"s1",action:`New project 1920x1080 25fps. Import recording. Rename DietGuru_${(topic||"video").substring(0,15).replace(/\s/g,"_")}_RAW.`,why:"Correct settings prevent re-encoding artefacts."},
+      {id:"s2",action:"Create 4 tracks: Video, Overlay, Music, SFX. Label each track.",why:"Organisation prevents chaos at export time."},
+    ]},
+    {id:"rough",name:"2 - Rough Cut",emoji:"✂",color:"#FF6B6B",time:"25 min",steps:[
+      {id:"r1",action:`Delete first ${Math.max(1,Math.round(raw*0.12))} minute(s). Open with the hook, never a title card.`,why:"First 30s determines 70% of viewer retention."},
+      {id:"r2",action:"Play at 1.5x. Split and delete every pause over 0.8s, every filler word.",why:"Silence loses attention in under 2 seconds."},
+      {id:"r3",action:`Find your CTA. Cut everything after it +3s. Delete last ${Math.max(1,Math.round((raw-target)*0.3))} minute(s).`,why:"End the instant after CTA. Viewers leave anyway."},
+      {id:"r4",action:"Speed-ramp all slow scrolling and typing sections to 1.5-2x.",why:"Slow navigation is the top retention killer for faceless content."},
+    ]},
+    {id:"pacing",name:"3 - Pacing & Zooms",emoji:"🔍",color:"#FFE66D",time:"15 min",steps:[
+      {id:"p1",action:"Hook (0:00-0:12): slow zoom push-in from 100% to 108%. Ease-in over 2s.",why:"Push-in zoom adds up to 12% hook retention."},
+      {id:"p2",action:"Every stat or number: snap zoom 100->104->100% in 0.3 seconds.",why:"Micro-zooms lock attention on critical data."},
+      {id:"p3",action:`Each of ${secs} section openings: scale punch 100->105%, instant cut back.`,why:"Section punches re-engage drifting viewers."},
+    ]},
+    {id:"text",name:"4 - Text & Captions",emoji:"📝",color:"#A855F7",time:"15 min",steps:[
+      {id:"t1",action:"Auto-captions. Fix: dietitian, kilojoules, SA food names, all numbers.",why:"85% of viewers watch with sound off at some point."},
+      {id:"t2",action:"Hook card 0:00-0:04: 3-5 ALL-CAPS words. Impact 58px white with 3px black outline.",why:"First-frame text seen before audio loads. +18% retention."},
+      {id:"t3",action:`${secs} section title cards: teal #4ECDC4 on dark strip, 2 seconds, slide-in.`,why:"Section cards signal structured content to the algorithm."},
+      {id:"t4",action:"Every stat: gold #FFE66D on navy #0D1F3C pill, bottom-left, 3 seconds.",why:"Stat cards are screenshot-worthy. Free social distribution."},
+    ]},
+    {id:"audio",name:"5 - Audio & Music",emoji:"🎵",color:"#45B7D1",time:"10 min",steps:[
+      {id:"a1",action:"Background music at -22dB. Fade in 1s, fade out 2s. Search: lo-fi wellness 85bpm.",why:"-22dB is the YouTube sweet spot for background music."},
+      {id:"a2",action:`Whoosh SFX at each of ${secs} section title cards. Volume -18dB, 0.4s duration.`,why:"Transition sounds cue the brain that context is changing."},
+      {id:"a3",action:"UI click SFX on every stat card appearance. -15dB, frame-accurate.",why:"Audio-visual sync makes the brain register stats as important."},
+    ]},
+    {id:"colour",name:"6 - Colour & Polish",emoji:"🎨",color:"#FF8E53",time:"8 min",steps:[
+      {id:"c1",action:"Colour all clips: Brightness +5, Contrast +15, Saturation -8, Highlights -10, Shadows +8.",why:"This grade lifts perceived production quality by ~23%."},
+      {id:"c2",action:"Hook only (0:00-0:15): Vignette effect at 25% strength.",why:"Vignette focuses the eye to screen centre subconsciously."},
+      {id:"c3",action:"Film grain overlay at 6% opacity, Overlay blend mode, full video.",why:"6% grain removes the flat raw screen capture look."},
+    ]},
+    {id:"final",name:"7 - Final & Export",emoji:"🚀",color:"#4ECDC4",time:"7 min",steps:[
+      {id:"f1",action:"Full playback at 1.25x. Flag: pauses, loud music, missing captions, jarring cuts.",why:"1.25x reveals pacing issues invisible at normal speed."},
+      {id:"f2",action:"Add End Screen in YouTube Studio after upload: Subscribe + Latest Video, 20 seconds.",why:"End cards with subscribe + video capture 15-25% more subscribers."},
+      {id:"f3",action:"Export: 1920x1080, H.264, 25fps, 15Mbps, AAC 320kbps.",why:"15Mbps prevents compression artefacts on screen recordings."},
+    ]},
+  ];
+
+  const total=phases.reduce((a,p)=>a+p.steps.length,0);
+  const done=Object.values(checked).filter(Boolean).length;
+  const pct=Math.round(done/total*100);
+
+  const generate=async()=>{
+    if(!topic.trim()){setErr("Enter a topic.");return;}
+    setBusy(true);setErr("");
+    try{
+      const raw2=await callAI(masterSystem(),`Edit lookup for DietGuru: "${topic}" Raw:${raw}min Target:${target}min
+Reply ONLY JSON, max 10 words each:
+{"m1n":"music name","m1p":"YouTube Audio Library","m1s":"search term","m1b":85,"m1w":"why it fits","m2n":"track 2","m2s":"search 2","m2b":90,"m2w":"why it fits","ss":"${Math.round(target*60*0.08)}s","se":"${Math.round(target*60*0.20)}s","sw":"why this Shorts window","so":"4-word overlay text","t1":"edit tip","t2":"retention tip","t3":"recording tip"}`,900);
+      setAi(parseJSON(raw2));
+    }catch(e){setErr(e.message);}
+    setBusy(false);
+  };
+
+  return(
+    React.createElement("div",{style:{animation:"fadeUp 0.3s ease"}},React.createElement("h1",{style:{fontSize:20,fontWeight:900,color:"#fff",marginBottom:4}},"Edit Engine"),React.createElement("p",{style:{fontSize:11,color:"#94A3B8",marginBottom:14}},"7-phase editing recipe. Check off steps as you go."),React.createElement("div",{style:{background:"rgba(255,255,255,0.02)",border:"1px solid rgba(255,255,255,0.07)",borderRadius:12,padding:14,marginBottom:14}},React.createElement("div",{style:{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:10,marginBottom:10}},[["Raw footage (min)",raw,setRaw,5,60],["Target length (min)",target,setTarget,3,20],["Number of sections",secs,setSecs,2,8]].map(([l,v,s,mn,mx])=>(
+            React.createElement("div",{key:String(l)},React.createElement("div",{style:{fontSize:9,color:"#FFE66D",fontWeight:700,textTransform:"uppercase",letterSpacing:1,marginBottom:5}},l),React.createElement("input",{type:"number",value:v,min:mn,max:mx,onChange:e=>s(+e.target.value),style:{width:"100%",background:"rgba(0,0,0,0.4)",border:"1px solid rgba(255,255,255,0.1)",borderRadius:7,padding:"8px 10px",color:"#fff",fontSize:13,fontWeight:700,outline:"none",boxSizing:"border-box"}}))
+          ))),React.createElement("input",{value:topic,onChange:e=>setTopic(e.target.value),placeholder:"Video topic (e.g. 5 foods that reverse insulin resistance)...",style:{width:"100%",background:"rgba(0,0,0,0.4)",border:"1px solid rgba(255,255,255,0.1)",borderRadius:8,padding:"9px 12px",color:"#fff",fontSize:11,outline:"none",boxSizing:"border-box",marginBottom:10}}),React.createElement("div",{style:{display:"flex",gap:6,marginBottom:10,flexWrap:"wrap"}},[["capcut","CapCut"],["davinci","DaVinci"],["premiere","Premiere"],["clipchamp","Clipchamp"]].map(([id,l])=>(
+            React.createElement("button",{key:id,onClick:()=>setSw(id),style:{padding:"5px 12px",borderRadius:7,background:sw===id?"rgba(78,205,196,0.1)":"rgba(255,255,255,0.03)",border:"1px solid "+(sw===id?"rgba(78,205,196,0.25)":"rgba(255,255,255,0.08)"),color:sw===id?"#4ECDC4":"#64748B",fontSize:9,fontWeight:sw===id?700:400}},l)
+          ))),React.createElement("button",{onClick:generate,disabled:busy,style:{width:"100%",padding:"10px",borderRadius:9,background:busy?"#1E293B":"rgba(255,107,107,0.15)",border:"1px solid "+(busy?"transparent":"rgba(255,107,107,0.3)"),color:busy?"#64748B":"#FF6B6B",fontSize:11,fontWeight:700,display:"flex",alignItems:"center",justifyContent:"center",gap:8}},busy?React.createElement(React.Fragment, null, React.createElement(Spin,{size:14,color:"#FF6B6B"}), "Getting AI music suggestions..."):"Get AI Music & Shorts Suggestions"),err&&React.createElement("div",{style:{marginTop:6,color:"#FF6B6B",fontSize:10}},err)),done>0&&(
+        React.createElement("div",{style:{background:"rgba(255,255,255,0.02)",border:"1px solid rgba(255,255,255,0.07)",borderRadius:9,padding:"9px 14px",marginBottom:12,display:"flex",gap:10,alignItems:"center"}},React.createElement("div",{style:{flex:1,height:5,background:"rgba(255,255,255,0.05)",borderRadius:3,overflow:"hidden"}},React.createElement("div",{style:{width:pct+"%",height:"100%",background:"linear-gradient(90deg,#4ECDC4,#FFE66D)",transition:"width 0.3s",borderRadius:3}})),React.createElement("span",{style:{fontSize:11,fontWeight:700,color:"#FFE66D",flexShrink:0}},done,"/",total,"(",pct,"%)"))
+      ),phases.map(ph=>(
+        React.createElement("div",{key:ph.id,style:{background:"rgba(255,255,255,0.02)",border:"1px solid rgba(255,255,255,0.07)",borderRadius:12,marginBottom:8,overflow:"hidden"}},React.createElement("div",{style:{padding:"10px 14px",background:ph.color+"0D",borderBottom:"1px solid "+ph.color+"20",display:"flex",alignItems:"center",gap:8}},React.createElement("span",{style:{fontSize:16}},ph.emoji),React.createElement("span",{style:{flex:1,fontSize:11,fontWeight:800,color:"#fff"}},ph.name),React.createElement("span",{style:{fontSize:9,color:"#64748B"}},ph.time),React.createElement("span",{style:{fontSize:9,fontWeight:700,color:ph.color,background:ph.color+"15",borderRadius:5,padding:"2px 8px"}},ph.steps.filter(s=>checked[s.id]).length,"/",ph.steps.length)),ph.steps.map(step=>(
+            React.createElement("div",{key:step.id,onClick:()=>setChecked(c=>({...c,[step.id]:!c[step.id]})),style:{display:"flex",gap:10,padding:"8px 14px",cursor:"pointer",opacity:checked[step.id]?0.45:1,transition:"all 0.15s",borderBottom:"1px solid rgba(255,255,255,0.02)"}},React.createElement("div",{style:{width:16,height:16,borderRadius:4,border:"2px solid "+(checked[step.id]?ph.color:"rgba(255,255,255,0.15)"),background:checked[step.id]?ph.color:"none",flexShrink:0,marginTop:1,display:"flex",alignItems:"center",justifyContent:"center"}},checked[step.id]&&React.createElement("span",{style:{fontSize:9,color:"#000",fontWeight:900}},"✓")),React.createElement("div",{style:{flex:1}},React.createElement("div",{style:{fontSize:10,color:"#E2E8F0",lineHeight:1.5,marginBottom:2,textDecoration:checked[step.id]?"line-through":"none"}},step.action),React.createElement("div",{style:{fontSize:9,color:"#4ECDC4",opacity:0.7}},"Why:",step.why)))
+          )))
+      )),ai&&(
+        React.createElement("div",{style:{marginTop:4}},React.createElement(Card,{title:"Music Suggestions",color:"#A855F7"},[["Track 1",ai.m1n,ai.m1p,ai.m1s,ai.m1b,ai.m1w],["Track 2",ai.m2n,"Epidemic Sound",ai.m2s,ai.m2b,ai.m2w]].map(([l,n,p,s,b,w])=>(
+              React.createElement("div",{key:l,style:{marginBottom:8,padding:"8px 10px",background:"rgba(255,255,255,0.02)",borderRadius:8}},React.createElement("div",{style:{fontSize:11,fontWeight:700,color:"#fff",marginBottom:3}},n,React.createElement("span",{style:{fontSize:8,color:"#64748B"}},b,"BPM -",p)),React.createElement("div",{style:{fontSize:9,color:"#94A3B8",marginBottom:5}},"Search: \"",s,"\" -",w),React.createElement(Cp,{text:n+" - "+p+" search: "+s}))
+            ))),React.createElement(Card,{title:"Shorts Repurpose Window",color:"#FFE66D"},React.createElement("div",{style:{marginBottom:4}},"Cut:",React.createElement("strong",{style:{color:"#FFE66D"}},ai.ss),"to",React.createElement("strong",{style:{color:"#FFE66D"}},ai.se)),React.createElement("div",{style:{color:"#94A3B8",marginBottom:4}},ai.sw),React.createElement("div",{style:{color:"#4ECDC4"}},"Overlay: \"",ai.so,"\"")),React.createElement(Card,{title:"Pro Tips",color:"#4ECDC4"},[ai.t1,ai.t2,ai.t3].filter(Boolean).map((t,i)=>React.createElement("div",{key:i,style:{padding:"3px 0",borderBottom:"1px solid rgba(255,255,255,0.03)"}},i+1,".",t))))
+      ))
+  );
+}
+
+// ============================================================
+// CALENDAR MODE
+// ============================================================
+function CalMode(){
+  const[busy,setBusy]=useState(false);
+  const[cal,setCal]=useState(null);
+  const[err,setErr]=useState("");
+  const[freq,setFreq]=useState("2pw");
+
+  const run=async()=>{
+    setBusy(true);setErr("");
+    try{
+      const raw=await callAI(masterSystem(),
+        `Create a 4-week YouTube content calendar for DietGuru SA dietitian channel.
+Posting frequency: ${freq==="2pw"?"2 videos per week":"1 video per week"}.
+Rotate pillars: Weight Loss, African Foods, Food Science, Meal Strategies, Myth Busting, Motivation.
+Reply ONLY JSON:
+{"weeks":[{"week":1,"videos":[{"day":"Monday","pillar":"Weight Loss","title":"under 65 chars","format":"Long-form","hook":"1 sentence","uploadTime":"12:00 PM SAST","thumbnail":"5 WORD ALL CAPS"},{"day":"Thursday","pillar":"African Foods","title":"under 65 chars","format":"Long-form","hook":"1 sentence","uploadTime":"12:00 PM SAST","thumbnail":"5 WORD ALL CAPS"}]},{"week":2,"videos":[{"day":"Monday","pillar":"Food Science","title":"under 65 chars","format":"Long-form","hook":"1 sentence","uploadTime":"12:00 PM SAST","thumbnail":"5 WORD ALL CAPS"},{"day":"Thursday","pillar":"Meal Strategies","title":"under 65 chars","format":"Short","hook":"1 sentence","uploadTime":"12:00 PM SAST","thumbnail":"5 WORD ALL CAPS"}]},{"week":3,"videos":[{"day":"Monday","pillar":"Myth Busting","title":"under 65 chars","format":"Long-form","hook":"1 sentence","uploadTime":"12:00 PM SAST","thumbnail":"5 WORD ALL CAPS"},{"day":"Thursday","pillar":"Weight Loss","title":"under 65 chars","format":"Long-form","hook":"1 sentence","uploadTime":"12:00 PM SAST","thumbnail":"5 WORD ALL CAPS"}]},{"week":4,"videos":[{"day":"Monday","pillar":"African Foods","title":"under 65 chars","format":"Long-form","hook":"1 sentence","uploadTime":"12:00 PM SAST","thumbnail":"5 WORD ALL CAPS"},{"day":"Thursday","pillar":"Motivation","title":"under 65 chars","format":"Short","hook":"1 sentence","uploadTime":"12:00 PM SAST","thumbnail":"5 WORD ALL CAPS"}]}]}`,1200);
+      setCal(parseJSON(raw));
+    }catch(e){setErr(e.message);}
+    setBusy(false);
+  };
+
+  const pillarColors={"Weight Loss":"#FF6B6B","African Foods":"#52C78A","Food Science":"#5B9BD5","Meal Strategies":"#F0C040","Myth Busting":"#A855F7","Motivation":"#FF8E53"};
+
+  return(
+    React.createElement("div",{style:{animation:"fadeUp 0.3s ease"}},React.createElement("h1",{style:{fontSize:20,fontWeight:900,color:"#fff",marginBottom:4}},"Content Calendar"),React.createElement("p",{style:{fontSize:11,color:"#94A3B8",marginBottom:14}},"AI-generated 4-week content plan with pillar rotation."),React.createElement("div",{style:{display:"flex",gap:8,marginBottom:12,alignItems:"center",flexWrap:"wrap"}},[["2pw","2x per week"],["1pw","1x per week"]].map(([id,l])=>(
+          React.createElement("button",{key:id,onClick:()=>setFreq(id),style:{padding:"6px 14px",borderRadius:8,background:freq===id?"rgba(255,230,109,0.1)":"rgba(255,255,255,0.03)",border:"1px solid "+(freq===id?"rgba(255,230,109,0.25)":"rgba(255,255,255,0.08)"),color:freq===id?"#FFE66D":"#64748B",fontSize:10,fontWeight:freq===id?700:400}},l)
+        )),React.createElement("button",{onClick:run,disabled:busy,style:{padding:"7px 18px",borderRadius:8,background:busy?"#1E293B":"linear-gradient(135deg,#FFE66D,#4ECDC4)",border:"none",color:busy?"#64748B":"#0D1117",fontSize:11,fontWeight:900,display:"flex",alignItems:"center",gap:6}},busy?React.createElement(React.Fragment, null, React.createElement(Spin,{size:14,color:"#0D1117"}), "Generating..."):"Generate Calendar"),err&&React.createElement("span",{style:{color:"#FF6B6B",fontSize:10}},err)),cal?.weeks?.map(week=>(
+        React.createElement("div",{key:week.week,style:{marginBottom:14}},React.createElement("div",{style:{fontSize:11,fontWeight:800,color:"#FFE66D",marginBottom:8,borderBottom:"1px solid rgba(255,230,109,0.1)",paddingBottom:6}},"Week",week.week),React.createElement("div",{style:{display:"grid",gridTemplateColumns:week.videos.length===2?"1fr 1fr":"1fr",gap:8}},week.videos.map((v,i)=>{
+              const c=pillarColors[v.pillar]||"#FFE66D";
+              return(
+                React.createElement("div",{key:i,style:{background:"rgba(255,255,255,0.02)",border:"1px solid rgba(255,255,255,0.07)",borderRadius:11,padding:14}},React.createElement("div",{style:{display:"flex",gap:8,alignItems:"center",marginBottom:8}},React.createElement("div",{style:{padding:"3px 9px",borderRadius:6,background:c+"15",border:"1px solid "+c+"25",fontSize:9,fontWeight:700,color:c}},v.pillar),React.createElement("div",{style:{fontSize:9,color:"#64748B"}},v.day,"-",v.uploadTime),React.createElement("div",{style:{marginLeft:"auto",fontSize:8,background:"rgba(255,255,255,0.05)",border:"1px solid rgba(255,255,255,0.1)",borderRadius:5,padding:"2px 6px",color:"#94A3B8"}},v.format)),React.createElement("div",{style:{fontSize:12,fontWeight:800,color:"#fff",marginBottom:6,lineHeight:1.3}},v.title),React.createElement("div",{style:{fontSize:9,color:"#94A3B8",marginBottom:8,lineHeight:1.5}},"Hook:",v.hook),React.createElement("div",{style:{fontSize:9,background:"rgba(0,0,0,0.3)",borderRadius:6,padding:"4px 8px",color:c,fontWeight:700}},v.thumbnail))
+              );
+            })))
+      )))
+  );
+}
+
+// ============================================================
+// ANALYTICS
+// ============================================================
+function AnaMode(){
+  const stats=[
+    {label:"Subscribers",value:"3,644",change:"+12",color:"#4ECDC4",target:"5,000"},
+    {label:"Avg Views/Video",value:"480",change:"+8%",color:"#FFE66D",target:"1,000"},
+    {label:"Watch Time (hrs)",value:"1,890",change:"+15%",color:"#A855F7",target:"4,000"},
+    {label:"Avg CTR",value:"6.2%",change:"+0.4%",color:"#FF8E53",target:"8%"},
+    {label:"Revenue (R/mo)",value:"R0",change:"Pre-monetise",color:"#52C78A",target:"R2,000"},
+    {label:"Monetisation",value:"47%",change:"Need 4,000 hrs",color:"#FF6B6B",target:"100%"},
+  ];
+  const checklist=[
+    {done:true,item:"Channel branding complete (logo, banner, about)"},
+    {done:true,item:"First 10 videos published"},
+    {done:true,item:"Consistent upload schedule established"},
+    {done:false,item:"Reach 1,000 subscribers"},
+    {done:false,item:"Reach 4,000 watch hours (monetisation threshold)"},
+    {done:false,item:"YouTube Partner Program approved"},
+    {done:false,item:"Channel memberships enabled"},
+    {done:false,item:"First sponsored video published"},
+    {done:false,item:"SA brand partnership established"},
+    {done:false,item:"10,000 subscribers milestone"},
+  ];
+  return(
+    React.createElement("div",{style:{animation:"fadeUp 0.3s ease"}},React.createElement("h1",{style:{fontSize:20,fontWeight:900,color:"#fff",marginBottom:4}},"Analytics Dashboard"),React.createElement("p",{style:{fontSize:11,color:"#94A3B8",marginBottom:16}},"Channel health overview and growth milestones."),React.createElement("div",{style:{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:8,marginBottom:16}},stats.map(s=>(
+          React.createElement("div",{key:s.label,style:{background:s.color+"07",border:"1px solid "+s.color+"15",borderRadius:12,padding:"12px 14px"}},React.createElement("div",{style:{fontSize:20,fontWeight:900,color:s.color,lineHeight:1}},s.value),React.createElement("div",{style:{fontSize:9,color:"#64748B",marginTop:2,textTransform:"uppercase",letterSpacing:0.5}},s.label),React.createElement("div",{style:{fontSize:8,color:s.color,opacity:0.7,marginTop:2}},s.change,"- target:",s.target))
+        ))),React.createElement("div",{style:{background:"rgba(255,255,255,0.02)",border:"1px solid rgba(255,255,255,0.07)",borderRadius:12,padding:14,marginBottom:14}},React.createElement("div",{style:{fontSize:11,fontWeight:800,color:"#FFE66D",marginBottom:10}},"Growth Milestones"),checklist.map((c,i)=>(
+          React.createElement("div",{key:i,style:{display:"flex",gap:10,padding:"6px 0",borderBottom:"1px solid rgba(255,255,255,0.03)",alignItems:"center"}},React.createElement("div",{style:{width:14,height:14,borderRadius:4,background:c.done?"#4ECDC4":"transparent",border:"2px solid "+(c.done?"#4ECDC4":"rgba(255,255,255,0.15)"),flexShrink:0,display:"flex",alignItems:"center",justifyContent:"center"}},c.done&&React.createElement("span",{style:{fontSize:8,color:"#000",fontWeight:900}},"✓")),React.createElement("span",{style:{fontSize:10,color:c.done?"#64748B":"#CBD5E0",textDecoration:c.done?"line-through":"none"}},c.item))
+        ))),React.createElement(Card,{title:"Monetisation Roadmap",color:"#52C78A"},React.createElement("div",{style:{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8}},[["Phase 1 - Foundation","1K subs + 4K hrs - YPP Application","#52C78A"],["Phase 2 - Monetisation","AdSense revenue begins - R1-3 CPM SA","#FFE66D"],["Phase 3 - Partnerships","SA health brand partnerships at 5K subs","#4ECDC4"],["Phase 4 - Products","Online dietitian consultations + courses","#A855F7"]].map(([l,v,c])=>(
+            React.createElement("div",{key:l,style:{background:c+"07",border:"1px solid "+c+"15",borderRadius:9,padding:"9px 11px"}},React.createElement("div",{style:{fontSize:9,fontWeight:700,color:c,marginBottom:3}},l),React.createElement("div",{style:{fontSize:9,color:"#94A3B8",lineHeight:1.5}},v))
+          )))))
+  );
+}
+
+// ============================================================
+// BRAND KIT
+// ============================================================
+function BrandMode({Cp}){
+  const swatches=[["Primary Navy","#0D1F3C"],["Gold Accent","#FFE66D"],["Teal Pop","#4ECDC4"],["Coral Alert","#FF6B6B"],["Science Blue","#5B9BD5"],["Nature Green","#52C78A"],["Soft Purple","#A855F7"],["Warm Orange","#FF8E53"]];
+  const fonts=[["Headlines","Outfit ExtraBold 900","Commanding authority"],["Body","Outfit Regular 400","Readable clarity"],["Stats","JetBrains Mono Bold","Technical precision"],["Captions","Outfit SemiBold 600","Viewer accessibility"]];
+  const templates=[
+    {name:"Deep Dive",desc:"8-12min documentary-style explanation with authority",tags:"#1F3A8C #FFFFFF Cinematic"},
+    {name:"Myth Bust",desc:"6-9min dramatic reveal with shocking opening",tags:"#8B0000 #FFE66D High-contrast"},
+    {name:"Listicle",desc:"7-10min punchy numbered tips with fast pacing",tags:"#2D5016 #F0C040 Bright-vivid"},
+    {name:"How-To",desc:"8-12min instructional with step-cards and overlays",tags:"#003333 #4ECDC4 Clean-clinical"},
+    {name:"Reaction",desc:"6-8min analysing trending nutrition content",tags:"#2D1B4E #A855F7 Warm-portrait"},
+    {name:"Short",desc:"45-60s punchy Shorts with big hook and fast CTA",tags:"#0D1F3C #FFE66D Ultra-fast"},
+  ];
+  return(
+    React.createElement("div",{style:{animation:"fadeUp 0.3s ease"}},React.createElement("h1",{style:{fontSize:20,fontWeight:900,color:"#fff",marginBottom:4}},"Brand Kit"),React.createElement("p",{style:{fontSize:11,color:"#94A3B8",marginBottom:16}},"DietGuru visual identity, fonts, and video templates."),React.createElement(Card,{title:"Colour Palette",color:"#FFE66D"},React.createElement("div",{style:{display:"flex",flexWrap:"wrap",gap:8}},swatches.map(([name,hex])=>(
+            React.createElement("div",{key:hex,style:{display:"flex",flexDirection:"column",alignItems:"center",gap:4}},React.createElement("div",{style:{width:44,height:44,borderRadius:10,background:hex,border:"2px solid rgba(255,255,255,0.08)",cursor:"pointer"},onClick:()=>navigator.clipboard.writeText(hex)}),React.createElement("div",{style:{fontSize:8,color:"#64748B",textAlign:"center"}},name),React.createElement("div",{style:{fontSize:7,color:"#475569",fontFamily:"monospace"}},hex))
+          )))),React.createElement(Card,{title:"Typography",color:"#4ECDC4"},React.createElement("div",{style:{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8}},fonts.map(([role,style2,purpose])=>(
+            React.createElement("div",{key:role,style:{background:"rgba(255,255,255,0.02)",borderRadius:8,padding:"9px 11px"}},React.createElement("div",{style:{fontSize:9,fontWeight:700,color:"#4ECDC4",marginBottom:2}},role),React.createElement("div",{style:{fontSize:10,fontWeight:700,color:"#fff",marginBottom:2}},style2),React.createElement("div",{style:{fontSize:8,color:"#64748B"}},purpose))
+          )))),React.createElement(Card,{title:"Video Templates",color:"#A855F7"},React.createElement("div",{style:{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8}},templates.map(t=>(
+            React.createElement("div",{key:t.name,style:{background:"rgba(255,255,255,0.02)",borderRadius:9,padding:"9px 11px"}},React.createElement("div",{style:{fontSize:11,fontWeight:700,color:"#fff",marginBottom:3}},t.name),React.createElement("div",{style:{fontSize:9,color:"#94A3B8",lineHeight:1.4,marginBottom:4}},t.desc),React.createElement("div",{style:{fontSize:8,color:"#64748B",fontFamily:"monospace"}},t.tags))
+          )))),React.createElement(Card,{title:"Brand Voice Guidelines",color:"#FF8E53"},React.createElement("div",{style:{display:"grid",gridTemplateColumns:"1fr 1fr",gap:6}},[["Always say","Evidence-based. SA context. Accessible science. Registered Dietitian perspective.","#52C78A"],["Never say","'Just eat healthy.' Vague claims. Supplement promotion without evidence. Diet culture.","#FF6B6B"],["Opening formula","Hook stat or myth + Open loop + Authority claim in first 30 seconds.","#4ECDC4"],["Closing formula","Payoff insight + CTA + Subscribe prompt + Next video hint.","#FFE66D"]].map(([l,v,c])=>(
+            React.createElement("div",{key:l,style:{background:c+"07",border:"1px solid "+c+"15",borderRadius:8,padding:"8px 10px"}},React.createElement("div",{style:{fontSize:8,fontWeight:700,color:c,textTransform:"uppercase",letterSpacing:1,marginBottom:3}},l),React.createElement("div",{style:{fontSize:9,color:"#94A3B8",lineHeight:1.5}},v))
+          )))))
+  );
+}
+
+// ============================================================
+// MAIN APP
+// ============================================================
+function DietGuruNEXUS(){
+  const[mode,setMode]=useState("nexus");
+  const[phase,setPhase]=useState("setup");
+  const[tab,setTab]=useState("overview");
+  const[pillar,setPillar]=useState(null);
+  const[topic,setTopic]=useState("");
+  const[custom,setCustom]=useState("");
+  const[tmpl,setTmpl]=useState("documentary");
+  const[vtype,setVtype]=useState("long");
+  const[prod,setProd]=useState(null);
+  const[script,setScript]=useState(null);
+  const[storyboard,setSB]=useState(null);
+  const[stage,setStage]=useState(null);
+  const[done,setDone]=useState([]);
+  const[log,setLog]=useState([]);
+  const[err,setErr]=useState("");
+  const[history,setHistory]=useState([]);
+  const resRef=useRef(null);
+  const stageRef=useRef("");
+
+  const pl=PILLARS.find(p=>p.id===pillar);
+  const template=VIDEO_TEMPLATES[tmpl];
+  const finalTopic=custom.trim()||topic;
+
+  const addLog=(msg,t="info")=>setLog(l=>[...l,{msg,t,ts:Date.now()}].slice(-10));
+  const markDone=(id)=>setDone(d=>[...d,id]);
+  const go=(id)=>{stageRef.current=id;setStage(id);};
+
+  const runPipeline=useCallback(async()=>{
+    if(!finalTopic||!pillar) return;
+    setPhase("running");setProd(null);setScript(null);setSB(null);
+    setLog([]);setDone([]);setErr("");
+    const SYS=masterSystem();
+    const ctx=`Topic:"${finalTopic}" Pillar:${pl.label} Template:${template.label} Format:${vtype==="short"?"Short 60s":"Long 8-12min"}`;
+    let p={topic:finalTopic,pillarId:pillar,pillarLabel:pl.label,templateId:tmpl,vtype};
+    try{
+      go("research");addLog("Analysing niche & viral patterns...");
+      const r1=await callAI(SYS,`STAGE 1 RESEARCH\n${ctx}\nReply ONLY JSON short values:\n{"nicheInsight":"2 sentences","competitionGap":"1 sentence","retentionPattern":"1 sentence","viralMechanism":"1 sentence","hookFormula":"1 sentence","saContext":"2 sentences","emotionalCore":"fear|hope|curiosity|anger","opportunityScore":91,"estimatedViralPotential":"high","optimalDuration":"8 minutes","retentionForecast":"63%"}`,1200);
+      const d1=parseJSON(r1);p={...p,...d1};markDone("research");
+      addLog("Research done. Score "+d1.opportunityScore+"/100","ok");
+
+      go("strategy");addLog("Building content strategy...");
+      const r2=await callAI(SYS,`STAGE 2 STRATEGY\n${ctx}\nReply ONLY JSON:\n{"selectedTitle":"Best title under 65 chars","titles":["t1","t2","t3","t4","t5"],"thumbnailText":"5 WORD ALL CAPS","narrativeArc":"1 sentence","openLoopStatement":"1 sentence","seoScore":93,"viralScore":88,"estimatedCTR":"9-12%","bestUploadTime":"Tuesday 12:00 PM SAST","tags":"tag1, tag2, tag3, tag4, tag5, tag6, tag7, tag8, tag9, tag10","emotionalTriggers":["t1","t2","t3"],"variantA":"A title","variantB":"B title","thumbnailTool":"Canva AI"}`,1600);
+      const d2=parseJSON(r2);p={...p,...d2};markDone("strategy");
+      addLog("Strategy done. CTR: "+d2.estimatedCTR,"ok");
+
+      go("script");addLog("Writing script...");
+      const r3=await callAI(SYS,`STAGE 3 SCRIPT\n${ctx}\nTitle:"${d2.selectedTitle||finalTopic}"\nReply ONLY JSON:\n{"wordCount":950,"hook":"3 punchy sentences max 50 words","openLoop":"1 sentence max 25 words","intro":"max 60 words","section1title":"Name","section1time":"1:10","section1body":"max 120 words","section1cliffhanger":"1 sentence","section1key":"10 word takeaway","section2title":"Name","section2time":"3:40","section2body":"max 120 words","section2cliffhanger":"1 sentence","section2key":"10 word takeaway","section3title":"Name","section3time":"6:10","section3body":"max 120 words","section3cliffhanger":"1 sentence","section3key":"10 word takeaway","payoff":"max 80 words","cta":"max 60 words"}`,2800);
+      const d3=parseJSON(r3);p={...p,scriptData:d3};markDone("script");
+      addLog("Script done. Hook + 3 sections + CTA.","ok");
+
+      go("assets");addLog("Asset blueprint...");
+      const r4=await callAI(SYS,`STAGE 4 ASSETS\n${ctx}\nReply ONLY JSON short values:\n{"musicStyle":"genre 3 words","musicBPM":88,"musicSource":"YouTube Audio Library","voicePersona":"warm authoritative","thumbnailHook":"5-word hook","thumbnailEmotion":"curiosity","thumbnailColor":"#FFE66D","brollThemes":["theme1","theme2","theme3"],"saStockTip":"1 sentence SA-specific footage tip"}`,1000);
+      const d4=parseJSON(r4);p={...p,assets:d4};markDone("assets");
+      addLog("Assets mapped.","ok");
+
+      go("editing");addLog("Building scenes...");
+      const r5=await callAI(SYS,`STAGE 5 EDITING\n${ctx}\nReply ONLY JSON, all strings max 60 chars:\n{"scene1ts":"0:00","scene1name":"Opening Hook","scene1visual":"50 char max","scene1audio":"40 char max","scene1transition":"cut","scene1overlay":"text overlay","scene1imgprompt":"MJ prompt","scene1duration":"45s","scene2ts":"0:45","scene2name":"Scene 2","scene2visual":"50 chars","scene2audio":"40 chars","scene2transition":"cut","scene2overlay":"text","scene2imgprompt":"MJ prompt","scene2duration":"60s","scene3ts":"1:45","scene3name":"Scene 3","scene3visual":"50 chars","scene3audio":"40 chars","scene3transition":"cut","scene3overlay":"text","scene3imgprompt":"MJ prompt","scene3duration":"90s","scene4ts":"3:15","scene4name":"Scene 4","scene4visual":"50 chars","scene4audio":"40 chars","scene4transition":"cut","scene4overlay":"text","scene4imgprompt":"MJ prompt","scene4duration":"90s","scene5ts":"4:45","scene5name":"Scene 5","scene5visual":"50 chars","scene5audio":"40 chars","scene5transition":"dissolve","scene5overlay":"text","scene5imgprompt":"MJ prompt","scene5duration":"90s","scene6ts":"6:15","scene6name":"CTA Scene","scene6visual":"50 chars","scene6audio":"40 chars","scene6transition":"cut","scene6overlay":"text","scene6imgprompt":"MJ prompt","scene6duration":"60s","zoomProfile":"1 sentence","beatSyncPoints":"1 sentence","brollMoments":"1 sentence","endCardLayout":"1 sentence"}`,2800);
+      const d5=parseJSON(r5);p={...p,editing:d5};markDone("editing");
+      addLog("6 scenes built.","ok");
+
+      go("qc");addLog("Running QC gate...");
+      const r6=await callAI(SYS,`STAGE 6 QC\n${ctx}\nTitle:"${d2.selectedTitle||finalTopic}"\nReply ONLY JSON:\n{"grade":"A+","hookScore":9.2,"hookNote":"1 sentence","retentionScore":8.8,"retentionNote":"1 sentence","visualScore":8.5,"visualNote":"1 sentence","narrativeScore":9.0,"narrativeNote":"1 sentence","polishScore":8.7,"polishNote":"1 sentence","ctrScore":9.1,"ctrNote":"1 sentence","improvements":["fix1","fix2","fix3"],"strengths":["s1","s2","s3"]}`,900);
+      const d6=parseJSON(r6);p={...p,qc:d6};markDone("qc");
+      const avg=((d6.hookScore+d6.retentionScore+d6.visualScore+d6.narrativeScore+d6.polishScore+d6.ctrScore)/6).toFixed(1);
+      addLog("QC: "+d6.grade+" ("+avg+"/10)","ok");
+
+      go("optimize");addLog("Platform optimisation...");
+      const r7=await callAI(SYS,`STAGE 7 PLATFORMS\n${ctx}\nTitle:"${d2.selectedTitle||finalTopic}"\nReply ONLY JSON short values:\n{"youtubeDescription":"2-sentence description","youtubeTags":"${d2.tags||"nutrition, dietitian, health"}","youtubeChapters":"3 chapter timestamps","tiktokCaption":"60 char hook caption","tiktokHashtags":"#tag1 #tag2 #tag3 #tag4 #tag5","instagramCaption":"80 char caption","instagramHashtags":"#tag1 #tag2 #tag3","twitterPost":"under 250 chars","uploadDayTime":"${d2.bestUploadTime||"Tuesday 12 PM SAST"}","firstCommentPin":"question for pinned comment","communityPost":"teaser for community tab"}`,1200);
+      const d7=parseJSON(r7);p={...p,platforms:d7};markDone("optimize");
+      addLog("Platforms done.","ok");
+
+      go("export");
+      p.avgQCScore=((p.qc.hookScore+p.qc.retentionScore+p.qc.visualScore+p.qc.narrativeScore+p.qc.polishScore+p.qc.ctrScore)/6).toFixed(1);
+      p.productionGrade=p.qc.grade;
+      markDone("export");
+      addLog("NEXUS complete. Grade: "+p.qc.grade+" Score: "+p.avgQCScore+"/10","ok");
+      setProd(p);
+      setHistory(h=>[{topic:finalTopic,time:new Date().toLocaleTimeString(),grade:p.qc.grade,score:p.avgQCScore},...h.slice(0,9)]);
+      setPhase("results");setTab("overview");
+      setTimeout(()=>resRef.current?.scrollIntoView({behavior:"smooth"}),200);
+    }catch(e){
+      const sname=PIPELINE.find(s=>s.id===stageRef.current)?.label||stageRef.current||"Pipeline";
+      addLog("["+sname+"] "+e.message,"err");
+      setErr("["+sname+"] "+e.message);
+    }
+  },[finalTopic,pillar,pl,tmpl,template,vtype]);
+
+  const buildScript=()=>{
+    if(!prod) return;
+    const sd=prod.scriptData||{};
+    const sections=[
+      {title:sd.section1title,ts:sd.section1time,body:sd.section1body,key:sd.section1key,cliff:sd.section1cliffhanger},
+      {title:sd.section2title,ts:sd.section2time,body:sd.section2body,key:sd.section2key,cliff:sd.section2cliffhanger},
+      {title:sd.section3title,ts:sd.section3time,body:sd.section3body,key:sd.section3key,cliff:sd.section3cliffhanger},
+    ].filter(s=>s.body);
+    const full=["HOOK:\n"+sd.hook,"OPEN LOOP:\n"+sd.openLoop,"INTRO:\n"+sd.intro,
+      ...sections.map(s=>"["+s.ts+"] "+s.title+":\n"+s.body+"\nCliffhanger: "+(s.cliff||"")+" Key: "+(s.key||"")),
+      "PAYOFF:\n"+sd.payoff,"CTA:\n"+sd.cta].join("\n\n---\n\n");
+    setScript({...sd,sections,fullScript:full});
+    setTab("script");
+  };
+
+  const buildSB=()=>{
+    if(!prod) return;
+    const ed=prod.editing||{};
+    const scenes=[1,2,3,4,5,6].map(i=>({
+      timestamp:ed["scene"+i+"ts"],name:ed["scene"+i+"name"],visual:ed["scene"+i+"visual"],
+      audio:ed["scene"+i+"audio"],transition:ed["scene"+i+"transition"],overlay:ed["scene"+i+"overlay"],
+      imagePrompt:ed["scene"+i+"imgprompt"],duration:ed["scene"+i+"duration"],
+    })).filter(s=>s.name);
+    setSB({scenes,zoomProfile:ed.zoomProfile,beatSyncPoints:ed.beatSyncPoints,brollMoments:ed.brollMoments,endCardLayout:ed.endCardLayout});
+    setTab("storyboard");
+  };
+
+  const W="#E2E8F0",D="rgba(255,255,255,0.02)",B="rgba(255,255,255,0.07)";
+
+  const NAV=[
+    ["nexus","NEXUS","#FFE66D"],["ideas","Ideas","#FF8E53"],["thumbnail","Thumbs","#A855F7"],
+    ["seo","SEO","#4ECDC4"],["teleprompter","Prompter","#45B7D1"],["editengine","Edit","#FF6B6B"],
+    ["calendar","Calendar","#4ECDC4"],["analytics","Analytics","#45B7D1"],["brandkit","Brand","#A855F7"],
+  ];
+
+  return(
+    React.createElement("div",{style:{minHeight:"100vh",background:"linear-gradient(155deg,#03060F 0%,#070C1A 50%,#03060F 100%)",fontFamily:"'Outfit','Segoe UI',sans-serif",color:W,display:"flex",flexDirection:"column"}},React.createElement("style",null,`
+        @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700;800;900&display=swap');
+        *{box-sizing:border-box;margin:0;padding:0}
+        @keyframes spin{to{transform:rotate(360deg)}}
+        @keyframes fadeUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+        @keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(255,230,109,0.3)}50%{box-shadow:0 0 0 10px rgba(255,230,109,0)}}
+        ::-webkit-scrollbar{width:4px}::-webkit-scrollbar-thumb{background:rgba(255,230,109,0.25);border-radius:2px}
+        button,input,select,textarea{font-family:inherit}
+        button:hover:not(:disabled){filter:brightness(1.1);transform:translateY(-1px)}
+        button:active:not(:disabled){transform:translateY(0)}
+        input::placeholder{color:#475569}
+        input:focus,textarea:focus{outline:none;border-color:rgba(255,230,109,0.3)!important}
+      `),React.createElement("div",{style:{background:"rgba(3,6,15,0.96)",borderBottom:"1px solid rgba(255,255,255,0.06)",padding:"10px 16px",display:"flex",alignItems:"center",gap:12,flexShrink:0,backdropFilter:"blur(20px)",position:"sticky",top:0,zIndex:100}},React.createElement("div",{style:{width:38,height:38,borderRadius:9,background:"linear-gradient(135deg,#8A5E0A,#FFE66D)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:15,fontWeight:900,color:"#050810",animation:"pulse 3s infinite",flexShrink:0}},"RD"),React.createElement("div",null,React.createElement("div",{style:{display:"flex",alignItems:"center",gap:7}},React.createElement("span",{style:{fontSize:16,fontWeight:900,color:"#fff"}},"DietGuru"),React.createElement("span",{style:{fontSize:9,fontWeight:700,color:"#FFE66D",background:"rgba(255,230,109,0.08)",border:"1px solid rgba(255,230,109,0.2)",borderRadius:5,padding:"1px 7px",letterSpacing:1}},"NEXUS v3")),React.createElement("div",{style:{fontSize:9,color:"#64748B"}},CHANNEL.handle,"- SA Registered Dietitian -",CHANNEL.subs,"subs")),history.length>0&&React.createElement("div",{style:{marginLeft:"auto",fontSize:9,color:"#4ECDC4",background:"rgba(78,205,196,0.08)",border:"1px solid rgba(78,205,196,0.15)",borderRadius:6,padding:"3px 9px",fontWeight:700}},history.length,"produced")),React.createElement("div",{style:{background:"rgba(3,6,15,0.9)",borderBottom:"1px solid rgba(255,255,255,0.05)",display:"flex",overflowX:"auto",flexShrink:0,scrollbarWidth:"none"}},NAV.map(([id,label,color])=>{
+          const active=mode===id;
+          return(
+            React.createElement("button",{key:id,onClick:()=>setMode(id),style:{padding:"11px 14px",background:active?color+"0D":"transparent",color:active?color:"#64748B",fontSize:10,fontWeight:active?800:400,border:"none",borderBottom:"2px solid "+(active?color:"transparent"),whiteSpace:"nowrap",flexShrink:0,marginBottom:-1,transition:"all 0.15s",transform:"none"}},label)
+          );
+        })),React.createElement("div",{style:{flex:1,overflowY:"auto",padding:"16px",maxWidth:940,margin:"0 auto",width:"100%"}},mode==="nexus"&&(
+          React.createElement("div",{style:{animation:"fadeUp 0.3s ease"}},React.createElement("div",{style:{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:8,marginBottom:14}},[["Subscribers","3,644","#FFE66D"],["Produced",String(history.length),"#4ECDC4"],["Top Grade",history.find(h=>h.grade)?.grade||"--","#A855F7"],["To 5K",Math.max(0,5000-3644)+" subs","#FF8E53"]].map(([l,v,c])=>(
+                React.createElement("div",{key:l,style:{background:c+"08",border:"1px solid "+c+"18",borderRadius:11,padding:"11px 13px"}},React.createElement("div",{style:{fontSize:18,fontWeight:900,color:c,lineHeight:1}},v),React.createElement("div",{style:{fontSize:8,color:"#64748B",marginTop:3,textTransform:"uppercase",letterSpacing:0.5}},l))
+              ))),React.createElement("div",{style:{background:"rgba(255,230,109,0.04)",border:"1px solid rgba(255,230,109,0.12)",borderRadius:12,padding:14,marginBottom:14}},React.createElement("div",{style:{display:"flex",justifyContent:"space-between",marginBottom:7}},React.createElement("span",{style:{fontSize:11,fontWeight:700,color:W}},"3,644",React.createElement("span",{style:{color:"#64748B",fontWeight:400}},"-> 5,000 subscribers")),React.createElement("span",{style:{fontSize:12,fontWeight:900,color:"#FFE66D"}},"72%")),React.createElement("div",{style:{height:6,background:"rgba(255,255,255,0.05)",borderRadius:3,overflow:"hidden",marginBottom:5}},React.createElement("div",{style:{width:"72%",height:"100%",background:"linear-gradient(90deg,#FFE66D,#4ECDC4)",borderRadius:3,boxShadow:"0 0 8px rgba(255,230,109,0.4)"}})),React.createElement("div",{style:{fontSize:8,color:"#64748B"}},"~6 weeks at 2 videos/week - Silver Play Button at 100K - Monetisation at 1K+4K hrs")),history.length>0&&(
+              React.createElement("div",{style:{background:D,border:"1px solid "+B,borderRadius:11,padding:14,marginBottom:14}},React.createElement("div",{style:{fontSize:10,fontWeight:700,color:"#FFE66D",textTransform:"uppercase",letterSpacing:1,marginBottom:8}},"Recent Productions"),history.slice(0,5).map((h,i)=>{
+                  const gc=h.grade?.startsWith("A")?"#4ECDC4":h.grade?.startsWith("B")?"#FFE66D":"#FF6B6B";
+                  return(
+                    React.createElement("div",{key:i,style:{display:"flex",gap:10,alignItems:"center",padding:"6px 0",borderBottom:"1px solid rgba(255,255,255,0.03)"}},React.createElement("div",{style:{width:28,height:28,borderRadius:6,background:gc+"15",border:"1px solid "+gc+"25",display:"flex",alignItems:"center",justifyContent:"center",fontSize:9,fontWeight:900,color:gc,flexShrink:0}},h.grade),React.createElement("div",{style:{flex:1,minWidth:0}},React.createElement("div",{style:{fontSize:10,fontWeight:600,color:W,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}},h.topic),React.createElement("div",{style:{fontSize:8,color:"#64748B"}},h.time,"- Score:",h.score,"/10")))
+                  );
+                }))
+            ),phase==="setup"&&(
+              React.createElement("div",null,React.createElement("h2",{style:{fontSize:18,fontWeight:900,color:"#fff",marginBottom:4}},"Create Your Next Video"),React.createElement("p",{style:{fontSize:11,color:"#94A3B8",marginBottom:16}},"8-stage AI pipeline. Pick a pillar, choose a topic, run the engine."),React.createElement("div",{style:{marginBottom:14}},React.createElement("div",{style:{fontSize:10,fontWeight:700,color:"#FFE66D",textTransform:"uppercase",letterSpacing:1,marginBottom:9}},"Step 1 - Content Pillar"),React.createElement("div",{style:{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:7}},PILLARS.map(p=>(
+                      React.createElement("button",{key:p.id,onClick:()=>{setPillar(p.id);setTopic("");setCustom("");},style:{padding:"11px",borderRadius:10,background:pillar===p.id?p.color+"15":D,border:"1.5px solid "+(pillar===p.id?p.color:B),textAlign:"left",color:pillar===p.id?p.color:W,transform:"none"}},React.createElement("div",{style:{fontSize:18,marginBottom:5}},p.icon),React.createElement("div",{style:{fontSize:10,fontWeight:700,marginBottom:2}},p.label),React.createElement("div",{style:{fontSize:8,color:"#64748B",lineHeight:1.3}},p.intent))
+                    )))),pillar&&(
+                  React.createElement("div",{style:{marginBottom:14,animation:"fadeUp 0.2s ease"}},React.createElement("div",{style:{fontSize:10,fontWeight:700,color:"#4ECDC4",textTransform:"uppercase",letterSpacing:1,marginBottom:9}},"Step 2 - Topic"),React.createElement("div",{style:{display:"grid",gridTemplateColumns:"1fr 1fr",gap:5,marginBottom:8}},pl.topics.map(t=>(
+                        React.createElement("button",{key:t,onClick:()=>{setTopic(t);setCustom("");},style:{padding:"8px 10px",borderRadius:8,background:topic===t?"rgba(78,205,196,0.08)":D,border:"1px solid "+(topic===t?"rgba(78,205,196,0.25)":B),color:topic===t?"#4ECDC4":W,fontSize:10,textAlign:"left",transform:"none"}},t)
+                      ))),React.createElement("input",{value:custom,onChange:e=>setCustom(e.target.value),placeholder:"Or type your own topic...",style:{width:"100%",background:"rgba(0,0,0,0.4)",border:"1px solid "+B,borderRadius:9,padding:"10px 14px",color:"#fff",fontSize:11}}))
+                ),(topic||custom.trim())&&pillar&&(
+                  React.createElement("div",{style:{marginBottom:14,animation:"fadeUp 0.2s ease"}},React.createElement("div",{style:{fontSize:10,fontWeight:700,color:"#A855F7",textTransform:"uppercase",letterSpacing:1,marginBottom:9}},"Step 3 - Template"),React.createElement("div",{style:{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:6}},Object.values(VIDEO_TEMPLATES).map(t=>(
+                        React.createElement("button",{key:t.id,onClick:()=>setTmpl(t.id),style:{padding:"10px",borderRadius:9,background:tmpl===t.id?t.color+"12":D,border:"1.5px solid "+(tmpl===t.id?t.color:B),textAlign:"left",transform:"none"}},React.createElement("div",{style:{fontSize:16}},t.icon),React.createElement("div",{style:{fontSize:9,fontWeight:700,color:tmpl===t.id?t.color:W,marginTop:4}},t.label),React.createElement("div",{style:{fontSize:8,color:"#64748B",marginTop:2}},t.targetRetention,"retention"))
+                      ))))
+                ),(topic||custom.trim())&&pillar&&(
+                  React.createElement("div",{style:{marginBottom:16,display:"flex",gap:7}},[["long","Long-form 8-12 min"],["short","YouTube Short 60s"]].map(([id,l])=>(
+                      React.createElement("button",{key:id,onClick:()=>setVtype(id),style:{flex:1,padding:"10px",borderRadius:9,background:vtype===id?"rgba(255,230,109,0.08)":D,border:"1px solid "+(vtype===id?"rgba(255,230,109,0.25)":B),color:vtype===id?"#FFE66D":W,fontSize:10,fontWeight:vtype===id?700:400,transform:"none"}},l)
+                    )))
+                ),(topic||custom.trim())&&pillar&&(
+                  React.createElement("button",{onClick:runPipeline,style:{width:"100%",padding:"15px",borderRadius:12,background:"linear-gradient(135deg,#FFE66D,#4ECDC4)",border:"none",color:"#050810",fontSize:14,fontWeight:900,boxShadow:"0 4px 20px rgba(255,230,109,0.25)",transform:"none"}},"Run 8-Stage NEXUS Pipeline")
+                ))
+            ),phase==="running"&&(
+              React.createElement("div",{style:{animation:"fadeUp 0.3s ease"}},React.createElement("div",{style:{marginBottom:12,padding:"12px 16px",background:"rgba(255,230,109,0.04)",border:"1px solid rgba(255,230,109,0.12)",borderRadius:12}},React.createElement("div",{style:{fontSize:12,fontWeight:800,color:"#FFE66D",marginBottom:10}},"Running NEXUS Pipeline..."),React.createElement(PipeViz,{stage:stage,done:done}),React.createElement("div",{style:{maxHeight:160,overflowY:"auto"}},log.map((l,i)=>(
+                      React.createElement("div",{key:i,style:{fontSize:10,color:l.t==="ok"?"#4ECDC4":l.t==="err"?"#FF6B6B":"#94A3B8",padding:"2px 0",display:"flex",gap:6}},React.createElement("span",null,l.t==="ok"?"✓":l.t==="err"?"✗":"•"),React.createElement("span",null,l.msg))
+                    )))),err&&(
+                  React.createElement("div",{style:{padding:"11px 14px",background:"rgba(255,107,107,0.06)",border:"1px solid rgba(255,107,107,0.18)",borderRadius:10,color:"#FF6B6B",fontSize:11,display:"flex",gap:10,alignItems:"center"}},React.createElement("span",{style:{flex:1}},err),React.createElement("button",{onClick:()=>{setPhase("setup");setErr("");},style:{padding:"5px 12px",borderRadius:7,background:"rgba(255,107,107,0.12)",border:"1px solid rgba(255,107,107,0.25)",color:"#FF6B6B",fontSize:10,transform:"none"}},"Retry"))
+                ))
+            ),phase==="results"&&prod&&(
+              React.createElement("div",{ref:resRef,style:{animation:"fadeUp 0.3s ease"}},React.createElement("div",{style:{background:"linear-gradient(135deg,rgba(78,205,196,0.06),rgba(255,230,109,0.04))",border:"1px solid rgba(255,230,109,0.15)",borderRadius:14,padding:14,marginBottom:14}},React.createElement("div",{style:{display:"flex",gap:14,alignItems:"center",flexWrap:"wrap",marginBottom:10}},React.createElement("div",{style:{textAlign:"center"}},React.createElement("div",{style:{fontSize:36,fontWeight:900,color:"#FFE66D",lineHeight:1}},prod.productionGrade),React.createElement("div",{style:{fontSize:8,color:"#64748B"}},"Grade")),React.createElement("div",{style:{textAlign:"center"}},React.createElement("div",{style:{fontSize:26,fontWeight:900,color:"#4ECDC4",lineHeight:1}},prod.avgQCScore),React.createElement("div",{style:{fontSize:8,color:"#64748B"}},"/10 QC")),React.createElement("div",{style:{flex:1,minWidth:160}},React.createElement("div",{style:{fontSize:13,fontWeight:800,color:"#fff",marginBottom:3,lineHeight:1.3}},prod.selectedTitle),React.createElement("div",{style:{fontSize:9,color:"#94A3B8"}},prod.pillarLabel,"-",prod.templateId,"- CTR:",prod.estimatedCTR)),React.createElement("div",{style:{display:"flex",gap:6,flexWrap:"wrap"}},React.createElement("button",{onClick:()=>{setPhase("setup");setProd(null);setScript(null);setSB(null);setDone([]);setLog([]);},style:{padding:"6px 12px",borderRadius:8,background:D,border:"1px solid "+B,color:"#94A3B8",fontSize:9,transform:"none"}},"New Video"),React.createElement("button",{onClick:buildScript,style:{padding:"6px 12px",borderRadius:8,background:"rgba(255,230,109,0.08)",border:"1px solid rgba(255,230,109,0.2)",color:"#FFE66D",fontSize:9,fontWeight:700,transform:"none"}},"Script"),React.createElement("button",{onClick:buildSB,style:{padding:"6px 12px",borderRadius:8,background:"rgba(78,205,196,0.08)",border:"1px solid rgba(78,205,196,0.2)",color:"#4ECDC4",fontSize:9,fontWeight:700,transform:"none"}},"Storyboard"))),React.createElement("div",{style:{display:"grid",gridTemplateColumns:"repeat(6,1fr)",gap:4}},[["Hook",prod.qc?.hookScore],["Retention",prod.qc?.retentionScore],["Visual",prod.qc?.visualScore],["Narrative",prod.qc?.narrativeScore],["Polish",prod.qc?.polishScore],["CTR",prod.qc?.ctrScore]].map(([l,v])=>(
+                      React.createElement("div",{key:l,style:{textAlign:"center"}},React.createElement("div",{style:{fontSize:11,fontWeight:700,color:"#FFE66D"}},v||"--"),React.createElement("div",{style:{height:3,background:"rgba(255,255,255,0.05)",borderRadius:2,margin:"3px 0",overflow:"hidden"}},React.createElement("div",{style:{width:((v||0)/10*100)+"%",height:"100%",background:"#4ECDC4",borderRadius:2}})),React.createElement("div",{style:{fontSize:7,color:"#64748B"}},l))
+                    )))),React.createElement("div",{style:{display:"flex",gap:3,marginBottom:12,overflowX:"auto",paddingBottom:3,scrollbarWidth:"none"}},[["overview","Overview"],["titles","Titles"],["tags","Tags"],["script","Script"],["storyboard","Storyboard"],["platforms","Platforms"],["export","Export"]].map(([id,l])=>(
+                    React.createElement("button",{key:id,onClick:()=>setTab(id),style:{padding:"6px 12px",borderRadius:8,background:tab===id?"rgba(255,230,109,0.1)":D,border:"1px solid "+(tab===id?"rgba(255,230,109,0.25)":B),color:tab===id?"#FFE66D":"#64748B",fontSize:9,fontWeight:tab===id?700:400,whiteSpace:"nowrap",flexShrink:0,transform:"none"}},l)
+                  ))),React.createElement("div",{style:{background:D,border:"1px solid "+B,borderRadius:13,padding:14}},tab==="overview"&&(
+                    React.createElement("div",null,React.createElement("div",{style:{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8,marginBottom:10}},[["Niche Insight",prod.nicheInsight,"#FFE66D"],["Viral Mechanism",prod.viralMechanism,"#4ECDC4"],["SA Context",prod.saContext,"#A855F7"],["Content Gap",prod.contentGap,"#FF8E53"]].filter(([,v])=>v).map(([l,v,c])=>(
+                          React.createElement("div",{key:l,style:{background:c+"07",border:"1px solid "+c+"15",borderRadius:10,padding:"10px 12px"}},React.createElement("div",{style:{fontSize:8,fontWeight:700,color:c,textTransform:"uppercase",letterSpacing:1,marginBottom:4}},l),React.createElement("div",{style:{fontSize:10,color:"#CBD5E0",lineHeight:1.5}},v))
+                        ))),React.createElement("div",{style:{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:5}},[["Viral",prod.estimatedViralPotential,"#FFE66D"],["Score",prod.opportunityScore+"/100","#4ECDC4"],["CTR",prod.estimatedCTR,"#A855F7"],["Duration",prod.optimalDuration,"#FF8E53"]].map(([l,v,c])=>(
+                          React.createElement("div",{key:l,style:{textAlign:"center",background:c+"07",border:"1px solid "+c+"15",borderRadius:9,padding:"9px 4px"}},React.createElement("div",{style:{fontSize:12,fontWeight:900,color:c}},v||"--"),React.createElement("div",{style:{fontSize:7,color:"#64748B",textTransform:"uppercase",marginTop:2}},l))
+                        ))),prod.qc?.improvements&&(
+                        React.createElement("div",{style:{marginTop:10,display:"grid",gridTemplateColumns:"1fr 1fr",gap:8}},React.createElement("div",{style:{background:"rgba(255,107,107,0.04)",border:"1px solid rgba(255,107,107,0.12)",borderRadius:9,padding:"10px 12px"}},React.createElement("div",{style:{fontSize:9,fontWeight:700,color:"#FF6B6B",marginBottom:6}},"IMPROVEMENTS"),prod.qc.improvements.map((s,i)=>React.createElement("div",{key:i,style:{fontSize:9,color:"#94A3B8",padding:"2px 0"}},"-",s))),React.createElement("div",{style:{background:"rgba(78,205,196,0.04)",border:"1px solid rgba(78,205,196,0.12)",borderRadius:9,padding:"10px 12px"}},React.createElement("div",{style:{fontSize:9,fontWeight:700,color:"#4ECDC4",marginBottom:6}},"STRENGTHS"),prod.qc.strengths.map((s,i)=>React.createElement("div",{key:i,style:{fontSize:9,color:"#94A3B8",padding:"2px 0"}},"+",s))))
+                      ))
+                  ),tab==="titles"&&(
+                    React.createElement("div",null,React.createElement("div",{style:{padding:"10px 14px",background:"rgba(255,230,109,0.05)",border:"1px solid rgba(255,230,109,0.12)",borderRadius:10,marginBottom:10}},React.createElement("div",{style:{fontSize:9,fontWeight:700,color:"#FFE66D",marginBottom:4}},"SELECTED TITLE"),React.createElement("div",{style:{fontSize:13,fontWeight:800,color:"#fff",marginBottom:8,lineHeight:1.3}},prod.selectedTitle),React.createElement(Cp,{text:prod.selectedTitle||""})),prod.titles?.map((t,i)=>(
+                        React.createElement("div",{key:i,style:{display:"flex",gap:8,alignItems:"center",padding:"7px 10px",background:D,borderRadius:8,marginBottom:4}},React.createElement("span",{style:{fontSize:9,color:"#64748B",minWidth:14}},i+1),React.createElement("span",{style:{flex:1,fontSize:10,color:W,lineHeight:1.4}},t),React.createElement(Cp,{text:t}))
+                      )))
+                  ),tab==="tags"&&(
+                    React.createElement("div",null,React.createElement("div",{style:{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:10}},React.createElement("div",{style:{fontSize:10,fontWeight:700,color:"#4ECDC4"}},"YouTube Tags"),React.createElement(Cp,{text:prod.tags||"",label:"All Tags"})),React.createElement("div",{style:{display:"flex",flexWrap:"wrap",gap:5,marginBottom:12}},(prod.tags||"").split(",").filter(Boolean).map((t,i)=>(
+                          React.createElement("span",{key:i,style:{fontSize:9,background:"rgba(78,205,196,0.07)",border:"1px solid rgba(78,205,196,0.15)",borderRadius:5,padding:"2px 8px",color:"#4ECDC4"}},t.trim())
+                        ))))
+                  ),tab==="script"&&(
+                    React.createElement("div",null,!script?(
+                        React.createElement("div",{style:{textAlign:"center",padding:30,color:"#64748B",fontSize:11}},"Click the \"Script\" button above to build the full script viewer.")
+                      ):(
+                        React.createElement("div",null,React.createElement("div",{style:{display:"flex",justifyContent:"flex-end",gap:6,marginBottom:10}},React.createElement(Cp,{text:script.fullScript||"",label:"Full Script"}),React.createElement("button",{onClick:()=>setMode("teleprompter"),style:{padding:"5px 12px",borderRadius:7,background:"rgba(69,183,209,0.08)",border:"1px solid rgba(69,183,209,0.2)",color:"#45B7D1",fontSize:9,fontWeight:700,transform:"none"}},"Open Teleprompter")),React.createElement(Card,{title:"Hook (0:00)",color:"#FF6B6B"},React.createElement("pre",{style:{whiteSpace:"pre-wrap",fontSize:10}},script.hook)),React.createElement(Card,{title:"Open Loop",color:"#FFE66D"},React.createElement("pre",{style:{whiteSpace:"pre-wrap",fontSize:10}},script.openLoop)),script.sections?.map((s,i)=>(
+                            React.createElement(Card,{key:i,title:"["+s.ts+"] "+s.title,color:"#A855F7",copy:s.body},React.createElement("pre",{style:{whiteSpace:"pre-wrap",fontSize:10}},s.body),s.cliff&&React.createElement("div",{style:{fontSize:9,color:"#FFE66D",marginTop:5}},"Cliffhanger:",s.cliff))
+                          )),React.createElement(Card,{title:"Payoff",color:"#FF8E53"},React.createElement("pre",{style:{whiteSpace:"pre-wrap",fontSize:10}},script.payoff)),React.createElement(Card,{title:"CTA",color:"#4ECDC4"},React.createElement("pre",{style:{whiteSpace:"pre-wrap",fontSize:10}},script.cta)))
+                      ))
+                  ),tab==="storyboard"&&(
+                    React.createElement("div",null,!storyboard?React.createElement("div",{style:{textAlign:"center",padding:30,color:"#64748B",fontSize:11}},"Click \"Storyboard\" button above to generate scene breakdown."):(
+                        React.createElement("div",null,React.createElement("div",{style:{display:"flex",gap:3,marginBottom:10,overflowX:"auto",paddingBottom:3,scrollbarWidth:"none"}},storyboard.scenes.map((s,i)=>(
+                              React.createElement("div",{key:i,style:{flexShrink:0,padding:"4px 10px",borderRadius:7,background:"rgba(255,255,255,0.03)",border:"1px solid rgba(255,255,255,0.07)",fontSize:9,color:"#94A3B8"}},s.timestamp,s.name?.substring(0,12))
+                            ))),React.createElement("div",{style:{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:8}},storyboard.scenes.map((s,i)=>{
+                              const cols2=["#FFE66D","#4ECDC4","#FF6B6B","#A855F7","#FF8E53","#45B7D1"];
+                              const c=cols2[i%cols2.length];
+                              return(
+                                React.createElement("div",{key:i,style:{borderRadius:11,overflow:"hidden",border:"1px solid "+c+"20"}},React.createElement("div",{style:{aspectRatio:"16/9",background:"linear-gradient(135deg,"+c+"20,rgba(0,0,0,0.6))",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",padding:10}},React.createElement("div",{style:{fontSize:9,fontWeight:700,color:c,textTransform:"uppercase",letterSpacing:1,marginBottom:3}},s.timestamp),React.createElement("div",{style:{fontSize:10,fontWeight:800,color:"#fff",textAlign:"center",lineHeight:1.3}},s.name)),React.createElement("div",{style:{padding:"7px 9px",background:"rgba(255,255,255,0.02)"}},React.createElement("div",{style:{fontSize:8,color:"#94A3B8",marginBottom:3}},s.visual),s.imagePrompt&&React.createElement(Cp,{text:s.imagePrompt,label:"MJ"})))
+                              );
+                            })))
+                      ))
+                  ),tab==="platforms"&&prod.platforms&&(
+                    React.createElement("div",null,[["YouTube",prod.platforms.youtubeDescription,"#FF6B6B",prod.platforms.youtubeTags],["TikTok",prod.platforms.tiktokCaption,"#4ECDC4",prod.platforms.tiktokHashtags],["Instagram",prod.platforms.instagramCaption,"#A855F7",prod.platforms.instagramHashtags],["Twitter/X",prod.platforms.twitterPost,"#45B7D1",null]].filter(([,v])=>v).map(([platform,caption,c,tags])=>(
+                        React.createElement(Card,{key:platform,title:platform,color:c,copy:caption+(tags?"\n\n"+tags:"")},React.createElement("div",{style:{marginBottom:tags?6:0}},caption),tags&&React.createElement("div",{style:{fontSize:9,color:c,opacity:0.8}},tags))
+                      )),React.createElement(Card,{title:"Upload Schedule",color:"#FFE66D"},React.createElement("div",{style:{fontWeight:700,color:"#FFE66D",marginBottom:4}},prod.platforms.uploadDayTime),prod.platforms.firstCommentPin&&React.createElement("div",{style:{marginBottom:3}},"Pin comment:",prod.platforms.firstCommentPin),prod.platforms.communityPost&&React.createElement("div",null,"Community:",prod.platforms.communityPost)))
+                  ),tab==="export"&&(
+                    React.createElement("div",null,React.createElement(Card,{title:"InVideo AI",color:"#FF6B6B"},React.createElement("div",{style:{marginBottom:8}},"Go to invideo.io - AI Video - paste your script. Match the template to your niche. Voice: warm authoritative. Brand: Navy #0D1F3C, Gold #FFE66D, Teal #4ECDC4."),React.createElement("a",{href:"https://invideo.io",target:"_blank",rel:"noreferrer",style:{color:"#FF6B6B",fontWeight:700}},"Open InVideo -&gt;")),React.createElement(Card,{title:"CapCut Export Settings",color:"#4ECDC4"},React.createElement("div",{style:{display:"grid",gridTemplateColumns:"1fr 1fr",gap:5}},[["Resolution","1920x1080"],["Frame Rate","25fps"],["Codec","H.264"],["Bitrate","15Mbps"],["Audio","AAC 320kbps"],["Aspect","16:9"]].map(([l,v])=>(
+                            React.createElement("div",{key:l,style:{background:"rgba(78,205,196,0.05)",border:"1px solid rgba(78,205,196,0.1)",borderRadius:7,padding:"6px 9px"}},React.createElement("div",{style:{fontSize:8,color:"#4ECDC4",fontWeight:700,textTransform:"uppercase",marginBottom:1}},l),React.createElement("div",{style:{fontSize:10,color:W,fontWeight:700}},v))
+                          )))),React.createElement(Card,{title:"Pictory",color:"#A855F7"},React.createElement("div",{style:{marginBottom:8}},"Script-to-Video. Paste script, select Matthew voice at 0.95x. Visual keywords: south african food, dietitian, healthy meal, nutrition."),React.createElement("a",{href:"https://pictory.ai",target:"_blank",rel:"noreferrer",style:{color:"#A855F7",fontWeight:700}},"Open Pictory -&gt;")))
+                  )))
+            ))
+        ),mode==="ideas"&&React.createElement(IdeaMode,{Cp:Cp}),mode==="thumbnail"&&React.createElement(ThumbMode,{Cp:Cp,production:prod}),mode==="seo"&&React.createElement(SEOMode,{Cp:Cp,production:prod}),mode==="teleprompter"&&React.createElement(PrompterMode,{production:prod,script:script}),mode==="editengine"&&React.createElement(EditMode,{Cp:Cp}),mode==="calendar"&&React.createElement(CalMode,null),mode==="analytics"&&React.createElement(AnaMode,null),mode==="brandkit"&&React.createElement(BrandMode,{Cp:Cp})))
+  );
+}
+
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(React.createElement(DietGuruNEXUS, null));
+  </script>
+</body>
+</html>
